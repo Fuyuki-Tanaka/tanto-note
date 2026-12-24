@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 230" fill="none" stroke="#acd8ca" stroke-linejoin="round">
+<defs>
+<g id="pillar"><path d="M0 0h30v5H0zM3 6h24v4H3zM6 10l-2 79h22l-2-79M3 89h24v5H3zM0 94h30v5H0zM10 15L9 85m6-70v70m5-70 1 70"/></g>
+<path id="star" d="M0-8Q0 0 7 0Q0 0 0 8Q0 0-7 0Q0 0 0-8" fill="#f3d391" stroke="none"/>
+</defs>
+<g opacity=".32"><circle cx="215" cy="139" r="123"/><circle cx="215" cy="139" r="115" stroke-dasharray="2 5"/><path d="M0 211h410M28 217h348M42 165h45m247-31h70M45 97h46m-28-6h38"/></g>
+<g transform="translate(92 28)">
+<path fill="#124e49" d="M0 50 123 0l123 50v6H0z"/><path d="M0 50h246M31 44l92-37 92 37zM8 56v8h230v-8M13 64v5h220v-5M9 168h228v5H9zM3 173h240v5H3zM-4 178h254v5H-4z"/>
+<g stroke="#f3d391"><path d="M123 17v20m-7 0h14m-21-14h28m-25 0-6 9h12l-6-9m22 0-6 9h12l-6-9M106 32q6 8 12 0m10 0q6 8 12 0"/></g>
+<use href="#pillar" x="13" y="69"/><use href="#pillar" x="51" y="69"/><use href="#pillar" x="89" y="69"/><use href="#pillar" x="127" y="69"/><use href="#pillar" x="165" y="69"/><use href="#pillar" x="203" y="69"/></g>
+<use href="#star" x="82" y="53"/><use href="#star" x="339" y="39"/><use href="#star" x="368" y="100"/><use href="#star" x="54" y="141"/>
+</svg>

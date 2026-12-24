@@ -1,0 +1,83 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f4;color:#203733;font:15px/1.6 system-ui,"Hiragino Sans",sans-serif}
+.wrap{width:min(1060px,92%);margin:auto}
+header{background:white;border-bottom:1px solid #dfe6e2}
+header div,nav,.row,button,strong,h2,.badge{display:flex;align-items:center;gap:10px}
+header div{height:74px}
+strong{font-size:22px;color:#115950;letter-spacing:1px}
+svg{width:20px;height:20px;flex:none}
+strong svg{width:33px;height:33px}
+nav{height:100%;margin-left:6%;gap:22px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dce4e1;background:white;border-radius:9px;padding:10px 15px}
+button{justify-content:center;font-weight:600;font-size:14px;cursor:pointer}
+button:hover{filter:brightness(.94)}
+nav button,#settings,.link{border:0;background:none;color:#647470;padding:8px}
+nav button{height:100%;border-radius:0;border-bottom:3px solid transparent}
+.active{border-color:#16796b;color:#10675d}
+#settings{margin-left:auto}
+.row{justify-content:space-between}
+main{padding:32px 0 70px}
+h1,h2,p{margin:0}
+h1{font-size:26px}
+small,.muted,time{color:#687976;font-size:14px}
+.hero{background:#124e49 url(court.svg) no-repeat right 5% center;background-size:auto 96%;border-radius:18px;color:white;padding:25px 34px;margin:20px 0 30px}
+h2{font-size:19px}
+.hero h2{font-size:16px}
+.hero b{font-size:48px;line-height:1.45;margin-right:8px}
+.hero button{color:#104f47;margin-top:10px;min-width:180px;justify-content:space-between}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:15px 0 30px}
+article,.panel{background:white;border:1px solid #dfe6e2;border-radius:15px;padding:21px;box-shadow:0 2px 4px #20373304}
+.badge{background:var(--bg);color:var(--c);padding:10px;border-radius:12px}
+.badge svg{width:24px;height:24px}
+article b{font-size:23px}
+.track{background:#edf1ef;height:8px;border-radius:8px;margin:9px 0 18px;overflow:hidden}
+.track div{height:100%;background:var(--c)}
+article button,.primary{color:#10675d;background:#f1f8f6;border-color:#d6e9e4;width:100%}
+.primary{background:#12685d;color:white}
+.panel{margin-top:15px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;padding:14px}
+.week div{padding:9px 0}
+.week div:first-child{background:#e6f4ee;border-radius:10px;color:#086253}
+.week b{font-size:21px;display:block}
+dialog{width:min(480px,94%);border:none;border-radius:16px;color:inherit;padding:24px}
+dialog::backdrop{background:#10292377}
+input,select,textarea,label{display:block;width:100%;margin:6px 0 14px}
+textarea{resize:vertical}
+form .row button{flex:1}
+.wrong{color:#b3463a}
+#toast:not(:empty){position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#203733;color:white;padding:12px 20px;border-radius:10px;width:max-content;max-width:95%}
+.note{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){
+header div{height:auto;flex-wrap:wrap;padding-top:10px;gap:0}
+nav{order:3;width:100%;margin:5px 0 0;justify-content:space-around;gap:0;height:48px}
+nav button{font-size:13px;gap:4px}
+main{padding-top:20px}
+h1{font-size:21px}
+time{font-size:12px}
+.hero{padding:18px;background-size:49% auto;background-position:right 3% center}
+.hero button{min-width:0}
+.cards{grid-template-columns:1fr;gap:10px}
+article,.panel{padding:15px}
+.week{padding:5px;font-size:12px}
+.week small{font-size:11px}
+form .row{gap:4px}
+form button{padding:10px 6px}
+}
+[hidden]{display:none}
+footer{text-align:center;font-size:12px;color:#70827d;margin-top:34px}
+button,article{transition:background .18s,box-shadow .18s,transform .18s}
+button:active{transform:translateY(1px)}
+article:hover{box-shadow:0 6px 22px #183c3612}
+article button:hover{background:#e6f4ef}
+:focus-visible{outline:3px solid #49b5a3;outline-offset:2px}
+dialog p,form .row{margin:14px 0}
+dialog p{font-size:14px;color:#51655f}
+hr{border:none;border-top:1px solid #dde5e1;margin:24px 0}
+.hero{box-shadow:0 5px 15px #103e380e}
+.hero button{box-shadow:0 3px 6px #122e3020}
+@media(max-width:480px){
+.week small{letter-spacing:-1px}
+nav button{font-size:12px}
+dialog{padding:16px}
+.hero button{font-size:13px;padding:10px}
+}
