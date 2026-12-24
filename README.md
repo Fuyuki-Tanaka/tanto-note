@@ -2,9 +2,13 @@
 
 司法試験の憲法・民法・刑法を対象とする非公式の学習管理アプリ。問題文や解説は収録していません。手元の教材で解いて結果を入力します。
 
-## GitHub Pages で配布
+## Cloudflare Pages で配布
 
-このフォルダの中身をリポジトリ直下に置き、main に push。Settings → Pages → Deploy from a branch で main と / (root) を選び Save。公開URLを共有できます。ビルドやAPIキーは不要です。ローカルでは python3 -m http.server 8080 を実行し http://localhost:8080 を開きます。
+GitHub の Fuyuki-Tanaka/tanto-note に push し、Cloudflare の Workers & Pages で Pages を選び、GitHub リポジトリを接続します。公開ブランチは main、フレームワークは None、ビルドコマンドは空欄、出力先は / です。以後 main への push で自動デプロイされます。
+
+直接アップロードの場合は index.html、app.js、schedule.js、style.css、court.svg を ZIP 直下に入れてください。後から Git 連携に切り替える場合は新しいプロジェクトが必要です。
+
+ローカルでは python3 -m http.server 3000 を実行し http://localhost:3000 を開きます。
 
 ## 使い方
 
