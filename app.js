@@ -15,11 +15,15 @@ const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 const subjects=['憲法','民法Ⅰ','刑法','民法Ⅱ','行政法','商法','民事訴訟法','刑事訴訟法']
 const order=[0,4,1,3,5,6,2,7]
 const bySubject=fn=>order.map(i=>fn(subjects[i],i))
-const grades=['もう一度','難しい','普通','簡単'], tabs=['ホーム','復習','学習記録']
+const grades=['もう一度','難しい','普通','簡単'], tabs=['ホーム','復習','学習記録','カレンダー']
 const key='tanto-v1'
 let db=JSON.parse(localStorage.getItem(key))||{totals:[null,null,null],items:{}}, page=0, filter='',timer
 function prepare(data){
  while(data.totals.length<subjects.length)data.totals.push(null)
+ if(!data.history){
+  data.history={}
+  logAnswers(data,Object.keys(data.items))
+ }
  return normalizeSchedule(data)
 }
 prepare(db)
@@ -30,16 +34,30 @@ const title=id=>subjects[id[0]]+'　第'+id.slice(2)+'問'
 const date=t=>new Date(t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})
 const escapeText=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;')
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',3200)}
-function save(next,msg){
+function logAnswers(data,ids){
+ for(const id of ids){
+  const v=data.items[id]
+  const day=reviewDay(v.at)
+  data.history[day]??={}
+  data.history[day][id]=symbolOf(v)
+ }
+}
+function save(next,msg,ids=[]){
+ if(ids.length){
+  next.history=structuredClone(db.history)
+  logAnswers(next,ids)
+ }
  try{localStorage.setItem(key,JSON.stringify(next))}catch{alert('保存できません。ブラウザの空き容量を確認してください。');return}
- db=next;modal.close();render();toast(msg)
+ db=next;modal.close();render();if(msg)toast(msg)
 }
 $('#logo').innerHTML=icon('book')+'短答ノート'
 $('#settings').innerHTML=icon('gear')
 $('#settings').onclick=settings
-function go(i){page=i;render();window.scrollTo(0,0)}
+function go(i){if(i===3)selectedDay=reviewDay(Date.now());page=i;render();window.scrollTo(0,0)}
 function render(){
- $('nav').innerHTML=tabs.map((t,i)=>`<button onclick="go(${i})" class="${page===i?'active':''}">${icon(['grid','repeat','list'][i])}${t}</button>`).join('')
+ $('nav').innerHTML=tabs.map((t,i)=>`<button onclick="go(${i})" class="${page===i?'active':''}">${icon(['grid','repeat','list','calendar'][i])}${t}</button>`).join('')
+ if(page===3)return calendarView()
+ if(page===4)return boardView()
  const q=queue(), n=due().length
  const counts=subjects.map(()=>0)
  for(const k of Object.keys(db.items))counts[k[0]]++
@@ -53,8 +71,8 @@ function render(){
  <section class="hero"><h2>${icon('repeat')}今日の復習</h2><div><b>${n}</b> 問</div><button onclick="start()">${n?'復習を始める':q.length?'復習予定を見る':'学習を記録する'} ${icon('arrow')}</button></section>
  <div class="row"><h2>科目別の進捗</h2><button class="link" onclick="settings()">問題数を設定 ${icon('gear')}</button></div>
  <div class="cards">${bySubject((s,i)=>{
- const count=counts[i],total=db.totals[i],pct=total?Math.floor(count*100/total):0
- return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i])}</span>${s}</h2><div class="row" style="margin-top:16px"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong style="font-size:16px;color:var(--c)">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button></article>`
+ const count=counts[i],total=db.totals[i],pct=total?+(count*100/total).toFixed(1):0
+ return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i])}</span>${s}</h2><div class="row" style="margin-top:16px"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong style="font-size:16px;color:var(--c)">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button><div class="shortcuts"><button onclick="board(${i})">問題一覧</button><button onclick="board(${i},0)" aria-label="${s}の誤答だけ">${mark(0,'だけ')}</button></div></article>`
  }).join('')}</div>
  <div class="row"><h2>${icon('calendar')}今後7日間の復習</h2><button class="link" onclick="go(1)">一覧を見る →</button></div>
  <section class="panel week">${Array.from({length:7},(_,i)=>{
@@ -80,10 +98,10 @@ function record(i,id,review=false){
  const old=db.items[id]
  const f=openForm(review?'復習する':'学習を記録',`<label>科目<select id="subject" ${old?'disabled':''}>${bySubject((s,j)=>`<option value="${j}" ${i===j?'selected':''}>${s}</option>`).join('')}</select></label>
  <label>問題番号<input type="number" id="num" min="1" required value="${old?id.slice(2):''}" ${old?'readonly':''}></label>
- <label>メモ（任意）<textarea maxlength="3000" placeholder="間違えた理由や条文など"></textarea></label>
+ <div class="stats">${resultLabel(old)}<small>次回の復習　${old.due?date(old.due):"予定なし"}</small></div><label>メモ（任意）<textarea maxlength="3000" placeholder="間違えた理由や条文など"></textarea></label>
  ${review?`<p>次回の復習まで</p><div class="row">${grades.map((g,j)=>`<button value="${j}" class="${j===0?'wrong':''}"><span>${g}<br><small>${advance(old,j).days+'日後'}</small></span></button>`).join('')}</div>`:`<div class="row"><button value="-1">${mark(-1,'正解')}</button><button value="1">${mark(1,'不安')}</button><button value="0">${mark(0,'誤答')}</button></div>${old?'<div class="row"><button type="button" id="del">削除</button><button value="memo">メモを保存</button></div>':''}`}`)
  $('textarea').value=old?.note||''
- if($('#del'))$('#del').onclick=()=>{if(confirm('この問題の記録を削除しますか？')){const items={...db.items};delete items[id];save({...db,items},'削除しました')}}
+ if($('#del'))$('#del').onclick=()=>{if(confirm('この問題の全日程の記録とメモを削除しますか？')){const items={...db.items};delete items[id];const history=structuredClone(db.history);for(const day of Object.values(history))delete day[id];save({...db,items,history},'削除しました')}}
  f.onsubmit=e=>{
  e.preventDefault()
  const s=$('#subject').value,num=+$('#num').value,k=s+'-'+num,prev=db.items[k]
@@ -93,7 +111,7 @@ function record(i,id,review=false){
  const g=e.submitter.value
  const v=g==='memo'?{...prev}:review?advance(prev,+g):assess(prev,+g)
  v.note=$('textarea').value||(!old&&prev?prev.note:'')
- save({...db,items:{...db.items,[k]:v}},v.due?'次回の復習　'+date(v.due):'記録しました')
+ save({...db,items:{...db.items,[k]:v}},v.due?'次回の復習　'+date(v.due):'記録しました',g==='memo'?[]:[k])
  if(review&&!modal.open&&due().length)start()
  }
 }
@@ -114,12 +132,21 @@ function settings(){
  for(const [k,v] of Object.entries(data.items)){
  if(+k[0]>=data.totals.length||!/^[0-9]-[1-9]\d{0,4}$/.test(k)||+k.slice(2)>(data.totals[k[0]]||99999)||typeof v.note!=='string'||![-1,0,1,2,3].includes(v.grade)||!Number.isInteger(v.days)||v.days<0||!Number.isFinite(v.at)||!(v.due===null||Number.isFinite(v.due)))throw Error()
  }
+ if(data.history!==undefined){
+  if(data.history?.constructor!==Object)throw Error()
+  for(const [day,answers] of Object.entries(data.history)){
+   if(String(+day)!==day||!Number.isFinite(+new Date(+day))||answers?.constructor!==Object)throw Error()
+   for(const [id,g] of Object.entries(answers)){
+    if(!/^[0-7]-[1-9][0-9]{0,4}$/.test(id)||![-1,1,0].includes(g))throw Error()
+   }
+  }
+ }
  if(confirm('現在の記録をファイルの内容で置き換えますか？'))save(prepare(data),'読み込みました')
  }catch{alert('ファイルを確認してください')}
  }
 }
 render()
-setInterval(()=>{if(!modal.open&&page!==2)render()},30000)
+setInterval(()=>{if(!modal.open&&page<2)render()},30000)
 window.addEventListener('storage',e=>{if(e.key===key)location.reload()})
 
 function mark(grade,label=''){
@@ -231,7 +258,119 @@ function batch(initial){
   for(const k of chosen){
    items[k]={...assess(items[k],selected.get(k),now),note:notes.get(k)??items[k]?.note??''}
   }
-  save({...db,items},chosen.length+'問を記録しました')
+  save({...db,items},chosen.length+'問を記録しました',chosen)
  }
  defaults()
+}
+
+function symbolOf(v){
+ return !v?null:v.grade===0?0:v.grade===1?1:-1
+}
+const signs=[-1,1,0]
+const names={'-1':'正解',1:'不安',0:'誤答',null:'未記録'}
+function breakdown(values){
+ return signs.map(g=>`<span aria-label="${names[g]}${values.filter(v=>v===g).length}問">${mark(g,values.filter(v=>v===g).length+'')}</span>`).join('')
+}
+let courseId=0,showGrade='all',details=false,chunk=0,selectedDay=reviewDay(Date.now())
+function board(i,g='all'){
+ courseId=i
+ showGrade=g
+ details=g!=='all'
+ chunk=0
+ go(4)
+}
+function boardView(){
+ const i=courseId,prefix=i+'-',total=db.totals[i]
+ const nums=Object.keys(db.items).filter(k=>k.startsWith(prefix)).map(k=>+k.slice(2)).sort((a,b)=>a-b)
+ const last=nums.at(-1)||0
+ const grade=n=>symbolOf(db.items[prefix+n])
+ const percent=total?(nums.length*100/total).toFixed(1):0
+ const max=total||Math.max(50,last)
+ const visible=showGrade==='all'||showGrade===null?Array.from({length:max},(_,j)=>j+1).filter(n=>showGrade==='all'||grade(n)===null):nums.filter(n=>grade(n)===showGrade)
+ chunk=Math.min(chunk,Math.max(0,Math.ceil(visible.length/500)-1))
+ const segment=visible.slice(chunk*500,chunk*500+500)
+ main.innerHTML=`<div class="row"><button class="link" onclick="go(0)">‹ ホーム</button><button onclick="record(${i})">まとめて記録</button></div>
+ <section class="panel board">
+ <div class="boardHead"><h1>${subjects[i]}</h1><span>${nums.length} / ${total||'未設定'}問 ${total?'・'+percent+'%':''}</span><div class="stats">${breakdown(nums.map(grade))}</div></div>
+ <div class="track"><div style="background:#16796b;width:${percent}%"></div></div>
+ <form id="setTotal"><label for="bookTotal">総問題数</label><input type="number" inputmode="numeric" min="${last||1}" max="99999" required id="bookTotal" value="${total||''}"><button>保存</button></form>
+ ${total?'':'<small>総問題数を設定すると全問を表示できます。</small>'}
+ <div class="switches"><button aria-pressed="${!details}" onclick="details=false;boardView()">○△×をつける</button><button aria-pressed="${details}" onclick="details=true;boardView()">詳細を見る</button></div>
+ <div class="pills">${['all',...signs,null].map((g,j)=>`<button aria-pressed="${showGrade===g}" aria-label="${names[g]||'すべて'}" data-filter="${j}">${g==='all'?'すべて':g===null?'未記録':mark(g)}</button>`).join('')}</div>
+ ${signs.includes(showGrade)&&visible.length?`<div class="numbers"><button id="copyNums">番号をコピー</button><b>${names[showGrade]} ${visible.length}問</b><p>${visible.join('、')}</p></div>`:''}
+ <p class="helper">${!visible.length?'該当する問題はありません。':details?'番号を押すとメモと復習日を確認できます。':'タップで ○ → △ → × → 未記録 に切り替え、自動保存します。'}</p>
+ ${visible.length>500?`<div class="row"><button onclick="chunk--;boardView()" ${!chunk?'disabled':''}>前へ</button>${chunk+1} / ${Math.ceil(visible.length/500)}<button onclick="chunk++;boardView()" ${(chunk+1)*500>=visible.length?'disabled':''}>次へ</button></div>`:''}
+ <div class="matrix">${segment.map(n=>`<button data-num="${n}" aria-label="第${n}問 ${names[grade(n)]}"><span>${n}</span>${grade(n)===null?'':mark(grade(n))}</button>`).join('')}</div></section>`
+ $('#setTotal').onsubmit=e=>{
+  e.preventDefault()
+  const totals=[...db.totals]
+  totals[i]=+$('#bookTotal').value
+  save({...db,totals},'総問題数を保存しました')
+ }
+ for(const b of main.querySelectorAll('[data-filter]'))b.onclick=()=>{
+  showGrade=['all',...signs,null][+b.dataset.filter]
+  chunk=0
+  boardView()
+ }
+ if($('#copyNums'))$('#copyNums').onclick=async()=>{
+  try{await navigator.clipboard.writeText(visible.join(', '));toast('番号をコピーしました')}
+  catch{prompt('番号を選択してコピーしてください',visible.join(', '))}
+ }
+ $('.matrix').onclick=e=>{
+  const b=e.target.closest('[data-num]')
+  if(!b)return
+  const n=+b.dataset.num,id=prefix+n,prev=db.items[id]
+  if(details){
+   if(!prev)return toast('第'+n+'問は未記録です')
+   return record(i,id)
+  }
+  const next=[-1,1,0,null][[null,-1,1,0].indexOf(grade(n))]
+  const items={...db.items}
+  if(next===null){
+   if(prev.note&&!confirm('未記録に戻すとメモも削除されます。続けますか？'))return
+   delete items[id]
+   const history=structuredClone(db.history)
+   delete history[reviewDay(Date.now())]?.[id]
+   save({...db,items,history},'')
+  }else{
+   items[id]={...assess(prev,next),note:prev?.note||''}
+   save({...db,items},'',[id])
+  }
+  main.querySelector('[data-num="'+n+'"]')?.focus({preventScroll:true})
+ }
+}
+
+let calendarCourse=''
+function calendarView(){
+ const d=new Date(selectedDay),y=d.getFullYear(),m=d.getMonth(),today=reviewDay(Date.now())
+ const start=new Date(y,m,1),end=new Date(y,m+1,0).getDate()
+ const daily=t=>Object.entries(db.history[t]||{}).filter(([k])=>k.startsWith(calendarCourse))
+ const entries=daily(selectedDay)
+ const cells=[]
+ for(let n=1;n<=end;n++){
+  const day=+new Date(y,m,n),answers=daily(day).map(([,v])=>v)
+  cells.push(`<button data-day="${day}" class="${day===today?'today':''}" aria-pressed="${day===selectedDay}" ${n===1?'style="grid-column-start:'+(start.getDay()+1)+'"':''}><span>${n}</span>${answers.length?`<b>${answers.length}問</b><div>${signs.map(g=>`<i style="flex:${answers.filter(a=>a===g).length}"></i>`).join('')}</div>`:''}</button>`)
+ }
+ main.innerHTML=`<div class="row"><h1>学習カレンダー</h1><button onclick="go(3)">今日</button></div>
+ <section class="panel calendar">
+ <select aria-label="科目" id="calendarCourse"><option value="">全科目</option>${bySubject((s,i)=>`<option value="${i}" ${calendarCourse===String(i)?'selected':''}>${s}</option>`).join('')}</select>
+ <div class="row"><button id="before" aria-label="前月">‹</button><h2>${y}年${m+1}月</h2><button id="after" aria-label="翌月">›</button></div>
+ <div class="month">${[...'日月火水木金土'].map(w=>`<small>${w}</small>`).join('')}${cells.join('')}</div>
+ <div class="boardHead"><h2>${m+1}月${d.getDate()}日　${entries.length}問</h2><div class="stats">${breakdown(entries.map(([,g])=>g))}</div></div>
+ ${bySubject((s,i)=>{
+  const subset=entries.filter(([id])=>+id[0]===i)
+  if(!subset.length)return ''
+  return `<section class="daily"><h2>${s} <small>${subset.length}問</small></h2>${signs.map(g=>{
+   const numbers=subset.filter(([,v])=>v===g).map(([id])=>+id.slice(2)).sort((a,b)=>a-b)
+   return numbers.length?`<div>${mark(g,names[g]+' '+numbers.length+'問')}<span>${numbers.join('、')}</span></div>`:''
+  }).join('')}</section>`
+ }).join('')||'<p class="helper">この日の記録はありません。</p>'}
+ <p class="helper">同じ問題は1日1問として、その日の最後の評価で集計します。</p></section>`
+ $('#calendarCourse').onchange=e=>{calendarCourse=e.target.value;calendarView()}
+ $('#before').onclick=()=>{selectedDay=+new Date(y,m-1,1);calendarView()}
+ $('#after').onclick=()=>{selectedDay=+new Date(y,m+1,1);calendarView()}
+ $('.month').onclick=e=>{
+  const b=e.target.closest('[data-day]')
+  if(b){selectedDay=+b.dataset.day;calendarView()}
+ }
 }

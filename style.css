@@ -160,3 +160,73 @@ button:disabled{opacity:.55;cursor:default}
  .range{grid-template-columns:1fr 1fr}
  .range label:first-child{grid-column:span 2}
 }
+
+.shortcuts,.boardHead,.stats,.pills,.switches,#setTotal,.daily>div{display:flex;align-items:center;gap:10px}
+.shortcuts{gap:5px;margin-top:7px}
+.shortcuts button{font-size:13px;background:white;padding:10px 2px;min-height:44px}
+.shortcuts button:first-child{flex:1.5}
+.shortcuts button:last-child{flex:1}
+.shortcuts .mark svg{width:14px}
+.boardHead{flex-wrap:wrap}
+.boardHead h1,.boardHead h2{margin-right:auto}
+.boardHead>span,.helper{color:#576965;font-size:14px}
+.stats{gap:9px;flex-wrap:wrap}
+.stats .mark{gap:2px}
+.board .track{margin-top:14px}
+#setTotal label,#setTotal input{width:auto;margin:0}
+#setTotal input{width:110px;font-size:16px}
+.switches,.pills{flex-wrap:wrap;margin-top:16px;gap:6px}
+.switches button,.pills button{border-radius:24px;min-height:44px;padding:8px 14px}
+.switches button[aria-pressed=true]{background:#115d53;color:white;border-color:#115d53}
+.pills button{min-width:44px;padding:7px 11px}
+.pills button[aria-pressed=true]{border-color:#243e39;box-shadow:inset 0 0 0 1px #243e39}
+.pills svg{width:20px;height:20px}
+.helper{margin:14px 0}
+.numbers{background:#f5f8f7;border-radius:12px;padding:12px;margin-top:14px;line-height:2}
+.numbers button{float:right;padding:5px 9px;font-size:12px}
+.numbers p{clear:both;overflow-wrap:anywhere;user-select:all}
+.matrix,.month{display:grid;gap:8px;grid-template-columns:repeat(10,minmax(0,1fr));margin-top:14px}
+.matrix button{aspect-ratio:1;position:relative;padding:10px 0 0;min-width:0;border-radius:13px;touch-action:manipulation}
+.matrix button>span:first-child{position:absolute;top:2px;left:6px;font-size:12px;font-weight:500;color:#62736f}
+.matrix button:focus{outline:2px solid #284641;outline-offset:1px}
+.matrix svg{width:clamp(21px,6vw,34px);height:auto}
+.calendar{max-width:760px;margin-inline:auto}
+.month{grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;margin-bottom:24px}
+.month button{display:block;padding:3px;height:74px;align-content:start;font-weight:500;min-width:0}
+.month .today span{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.month [aria-pressed=true]{background:#e6f6f1;border:2px solid #177667}
+.month b{display:block;font-size:14px;margin:3px 0}
+.month button div{display:flex;height:5px;border-radius:5px;overflow:hidden}
+.month i{background:#087660}
+.month i+i{background:#d79218}
+.month i+i+i{background:#be383e}
+.daily{border-top:1px solid #dce6e3;margin-top:16px;padding-top:12px}
+.daily>div{align-items:baseline;margin-top:7px;overflow-wrap:anywhere}
+.daily .mark{min-width:95px}
+@media(max-width:900px){
+ nav{gap:5px;margin-left:2%}
+ .matrix{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ nav{height:60px;margin-left:0}
+ nav button{flex-direction:column;gap:2px;padding:4px 1px}
+ .matrix{gap:6px}
+ .calendar,.board{padding:12px}
+ .month{gap:3px}
+ .month button{height:61px;font-size:12px;padding:1px}
+ .month b{font-size:11px}
+ .boardHead h1{font-size:22px}
+ .boardHead{gap:6px}
+ .pills,.switches{gap:4px}
+ .pills button,.switches button{padding:7px 9px;font-size:13px}
+}
+@media(max-width:360px){
+ .pills button,.switches button{padding:6px;font-size:12px}
+ .shortcuts button{font-size:11px}
+ .matrix button>span:first-child{font-size:10px;left:3px}
+ .matrix button{border-radius:8px}
+ .month b{font-size:10px}
+}
+#toast{pointer-events:none}
+.month button{flex-direction:column;display:flex;gap:0;justify-content:flex-start}
+.month button div{width:100%}
