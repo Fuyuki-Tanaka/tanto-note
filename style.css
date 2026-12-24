@@ -43,7 +43,7 @@ dialog{width:min(480px,94%);border:none;border-radius:16px;color:inherit;padding
 dialog::backdrop{background:#10292377}
 input,select,textarea,label{display:block;width:100%;margin:6px 0 14px}
 textarea{resize:vertical}
-form .row button{flex:1}
+form .row:not(:first-child) button{flex:1}
 .wrong{color:#b3463a}
 #toast:not(:empty){position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#203733;color:white;padding:12px 20px;border-radius:10px;width:max-content;max-width:95%}
 .note{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -81,3 +81,43 @@ nav button{font-size:12px}
 dialog{padding:16px}
 .hero button{font-size:13px;padding:10px}
 }
+
+/* Keep the dialog title and close control independent of action rows. */
+form>.row:first-child{margin:0 0 14px}
+form button[aria-label="閉じる"]{
+ flex:0 0 44px;width:44px;height:44px;border:0;background:#f2f5f4;
+ padding:0;font:400 23px/1 system-ui;color:#536764;border-radius:50%
+}
+dialog{max-height:92dvh;overscroll-behavior:contain}
+body:has(dialog[open]){overflow:hidden}
+dialog input,dialog select,dialog textarea{font-size:16px;min-width:0}
+dialog .unsure{color:#96620f}
+.batch{display:flex;flex-direction:column;max-height:calc(92dvh - 52px)}
+.range,.choices{display:grid;align-items:center;gap:8px}
+.range{grid-template-columns:1.2fr 1fr 1fr}
+.range label{min-width:0;margin:0;font-size:13px;color:#506561}
+.range :is(input,select){padding:8px;margin:4px 0 12px;color:#203733;height:44px}
+.bulk,.batchFoot{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bulk button{color:#12685d;font-size:13px;padding:8px 10px;min-height:44px}
+.legend{font-size:13px;color:#526764;padding:10px 0}
+#answers{overflow-y:auto;overscroll-behavior:contain;border-top:1px solid #dee7e3;min-height:60px}
+.answer{padding:7px 0;border-bottom:1px solid #edf1ef}
+.choices{grid-template-columns:1.4fr repeat(3,1fr) 44px}
+.choices small{display:block;font-size:11px}
+.choices button{height:44px;padding:0;font-size:22px;line-height:1}
+.choices .pen{font-size:12px;border:0;color:#526764}
+[data-grade="-1"]{--ink:#107266}
+[data-grade="1"]{--ink:#95600a}
+[data-grade="0"]{--ink:#b1413b}
+.choices [aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.batchFoot{padding-top:12px}
+.batchFoot button{width:46%;min-height:44px;padding:8px}
+button:disabled{opacity:.55;cursor:default}
+@media(max-width:420px){
+ dialog{padding:14px;max-width:96vw}
+ .choices,.range{gap:4px}
+ .legend,.batchFoot small{font-size:12px}
+ .choices b{font-size:13px}
+ form .row:not(:first-child) button{font-size:13px;padding-inline:3px}
+}
+@media(max-height:550px){.batch{max-height:none}#answers{max-height:55dvh}}
