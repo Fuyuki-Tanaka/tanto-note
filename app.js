@@ -11,10 +11,18 @@ const paths={
  arrow:'M4 12h16m-6-6 6 6-6 6',plus:'M4 12h16M12 4v16',
  calendar:'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4'}
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
-const subjects=['憲法','民法','刑法'], grades=['もう一度','難しい','普通','簡単'], tabs=['ホーム','復習','学習記録']
+// Preserve the original storage IDs for 憲法, 民法Ⅰ and 刑法.
+const subjects=['憲法','民法Ⅰ','刑法','民法Ⅱ','行政法','商法','民事訴訟法','刑事訴訟法']
+const order=[0,4,1,3,5,6,2,7]
+const bySubject=fn=>order.map(i=>fn(subjects[i],i))
+const grades=['もう一度','難しい','普通','簡単'], tabs=['ホーム','復習','学習記録']
 const key='tanto-v1'
 let db=JSON.parse(localStorage.getItem(key))||{totals:[null,null,null],items:{}}, page=0, filter='',timer
-normalizeSchedule(db)
+function prepare(data){
+ while(data.totals.length<subjects.length)data.totals.push(null)
+ return normalizeSchedule(data)
+}
+prepare(db)
 const rows=()=>Object.entries(db.items).sort((a,b)=>b[1].at-a[1].at)
 const queue=()=>rows().filter(([,v])=>v.due).sort((a,b)=>a[1].due-b[1].due)
 const due=()=>queue().filter(([,v])=>v.due<=Date.now())
@@ -33,25 +41,27 @@ function go(i){page=i;render();window.scrollTo(0,0)}
 function render(){
  $('nav').innerHTML=tabs.map((t,i)=>`<button onclick="go(${i})" class="${page===i?'active':''}">${icon(['grid','repeat','list'][i])}${t}</button>`).join('')
  const q=queue(), n=due().length
+ const counts=subjects.map(()=>0)
+ for(const k of Object.keys(db.items))counts[k[0]]++
  if(page){
  const entries=page===1?q:rows().filter(([id])=>id.startsWith(filter))
- main.innerHTML=`<div class="row"><h1>${page===1?'復習予定':'学習記録'}</h1>${page===1?`<button onclick="start()">復習を始める（${n}）</button>`:`<button onclick="record(+filter)">＋ 記録する</button>`}</div>${page===2?'<p class="muted">問題ごとの最新結果</p><select aria-label="科目" onchange="filter=this.value;render()"><option value="">全科目</option>'+subjects.map((s,i)=>`<option value="${i}" ${filter==i&&filter!==''?'selected':''}>${s}</option>`).join('')+'</select>':''}
+ main.innerHTML=`<div class="row"><h1>${page===1?'復習予定':'学習記録'}</h1>${page===1?`<button onclick="start()">復習を始める（${n}）</button>`:`<button onclick="record(+filter)">＋ 記録する</button>`}</div>${page===2?'<p class="muted">問題ごとの最新結果</p><select aria-label="科目" onchange="filter=this.value;render()"><option value="">全科目</option>'+bySubject((s,i)=>`<option value="${i}" ${filter==i&&filter!==''?'selected':''}>${s}</option>`).join('')+'</select>':''}
  ${entries.map(([id,v])=>`<section class="panel"><div class="row"><b>${title(id)}</b><button onclick="record(${id[0]},'${id}',${page===1})">${page===1?'復習する':'記録・編集'}</button></div><small>${resultLabel(v)} ・ ${date(v.at)}${v.due?'　次回 '+(v.due<=Date.now()?'復習できます':date(v.due)):''}</small>${page===2?`<p class="note">${escapeText(v.note)}</p>`:''}</section>`).join('')||'<section class="panel">該当する問題はありません。</section>'}`
  return
  }
  main.innerHTML=`<div class="row"><h1>学習ダッシュボード</h1><time>${new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'})}</time></div>
  <section class="hero"><h2>${icon('repeat')}今日の復習</h2><div><b>${n}</b> 問</div><button onclick="start()">${n?'復習を始める':q.length?'復習予定を見る':'学習を記録する'} ${icon('arrow')}</button></section>
  <div class="row"><h2>科目別の進捗</h2><button class="link" onclick="settings()">問題数を設定 ${icon('gear')}</button></div>
- <div class="cards">${subjects.map((s,i)=>{
- const count=rows().filter(([id])=>+id[0]===i).length,total=db.totals[i],pct=total?Math.floor(count*100/total):0
- return `<article style="--c:${['#198579','#506eb3','#bb7535'][i]};--bg:${['#e1f4ee','#eaf0fd','#fff0df'][i]}"><h2><span class="badge">${icon(['court','scale','hammer'][i])}</span>${s}</h2><div class="row" style="margin-top:16px"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong style="font-size:16px;color:var(--c)">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button></article>`
+ <div class="cards">${bySubject((s,i)=>{
+ const count=counts[i],total=db.totals[i],pct=total?Math.floor(count*100/total):0
+ return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i])}</span>${s}</h2><div class="row" style="margin-top:16px"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong style="font-size:16px;color:var(--c)">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button></article>`
  }).join('')}</div>
  <div class="row"><h2>${icon('calendar')}今後7日間の復習</h2><button class="link" onclick="go(1)">一覧を見る →</button></div>
  <section class="panel week">${Array.from({length:7},(_,i)=>{
  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i)
  const end=new Date(d);end.setDate(d.getDate()+1)
  return `<div><small>${i?d.toLocaleDateString('ja-JP',{weekday:'short',day:'numeric'}):'今日'}</small><b>${q.filter(([,v])=>(!i||v.due>=d)&&v.due<end).length}</b></div>`
- }).join('')}</section><footer>司法試験　短答パーフェクト 学習管理 ｜ 非公式</footer>`
+ }).join('')}</section><footer>司法試験・予備試験　短答パーフェクト 学習管理 ｜ 非公式</footer>`
 }
 function start(){
  const id=due()[0]?.[0]
@@ -68,10 +78,10 @@ function openForm(t,html){
 function record(i,id,review=false){
  if(!id)return batch(i)
  const old=db.items[id]
- const f=openForm(review?'復習する':'学習を記録',`<label>科目<select id="subject" ${old?'disabled':''}>${subjects.map((s,j)=>`<option value="${j}" ${i===j?'selected':''}>${s}</option>`).join('')}</select></label>
+ const f=openForm(review?'復習する':'学習を記録',`<label>科目<select id="subject" ${old?'disabled':''}>${bySubject((s,j)=>`<option value="${j}" ${i===j?'selected':''}>${s}</option>`).join('')}</select></label>
  <label>問題番号<input type="number" id="num" min="1" required value="${old?id.slice(2):''}" ${old?'readonly':''}></label>
  <label>メモ（任意）<textarea maxlength="3000" placeholder="間違えた理由や条文など"></textarea></label>
- ${review?`<p>次回の復習まで</p><div class="row">${grades.map((g,j)=>`<button value="${j}" class="${j===0?'wrong':''}"><span>${g}<br><small>${advance(old,j).days+'日後'}</small></span></button>`).join('')}</div>`:`<div class="row"><button value="-1" class="primary">○ 正解</button><button value="1" class="unsure">△ 不安</button><button value="0" class="wrong">□ 誤答</button></div>${old?'<div class="row"><button type="button" id="del">削除</button><button value="memo">メモを保存</button></div>':''}`}`)
+ ${review?`<p>次回の復習まで</p><div class="row">${grades.map((g,j)=>`<button value="${j}" class="${j===0?'wrong':''}"><span>${g}<br><small>${advance(old,j).days+'日後'}</small></span></button>`).join('')}</div>`:`<div class="row"><button value="-1">${mark(-1,'正解')}</button><button value="1">${mark(1,'不安')}</button><button value="0">${mark(0,'誤答')}</button></div>${old?'<div class="row"><button type="button" id="del">削除</button><button value="memo">メモを保存</button></div>':''}`}`)
  $('textarea').value=old?.note||''
  if($('#del'))$('#del').onclick=()=>{if(confirm('この問題の記録を削除しますか？')){const items={...db.items};delete items[id];save({...db,items},'削除しました')}}
  f.onsubmit=e=>{
@@ -88,8 +98,8 @@ function record(i,id,review=false){
  }
 }
 function settings(){
- const f=openForm('設定',`<p>お使いの版の総問題数を入力してください。</p>${subjects.map((s,i)=>`<label>${s}<input type="number" min="${Math.max(1,...rows().filter(([k])=>+k[0]===i).map(([k])=>+k.slice(2)))}" max="99999" value="${db.totals[i]||''}"></label>`).join('')}<button class="primary">保存する</button><hr><h2>バックアップ</h2><p>記録はこのブラウザにのみ保存されます。定期的にファイルを保存してください。</p><div class="row"><button type="button" id="out">書き出す</button><button type="button" id="restore">読み込む</button></div><input hidden type="file" accept=".json">`)
- f.onsubmit=e=>{e.preventDefault();save({...db,totals:Array.from(f.querySelectorAll('[type=number]'),x=>+x.value||null)},'設定を保存しました')}
+ const f=openForm('設定',`<p>お使いの版の総問題数を入力してください。</p><div class="totals">${bySubject((s,i)=>`<label>${s}<input name="total${i}" type="number" inputmode="numeric" min="${Math.max(1,...rows().filter(([k])=>+k[0]===i).map(([k])=>+k.slice(2)))}" max="99999" value="${db.totals[i]||''}"></label>`).join('')}</div><button class="primary">保存する</button><hr><h2>バックアップ</h2><p>記録はこのブラウザにのみ保存されます。定期的にファイルを保存してください。</p><div class="row"><button type="button" id="out">書き出す</button><button type="button" id="restore">読み込む</button></div><input hidden type="file" accept=".json">`)
+ f.onsubmit=e=>{e.preventDefault();save({...db,totals:subjects.map((_,i)=>+f.elements['total'+i].value||null)},'設定を保存しました')}
  $('#out').onclick=()=>{
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}))
@@ -100,11 +110,11 @@ function settings(){
  file.onchange=async()=>{
  try{
  const data=JSON.parse(await file.files[0].text())
- if(!Array.isArray(data.totals)||data.totals.length!==3||!data.totals.every(n=>n===null||Number.isInteger(n)&&n>0&&n<=99999)||data.items?.constructor!==Object)throw Error()
+ if(!Array.isArray(data.totals)||![3,subjects.length].includes(data.totals.length)||!data.totals.every(n=>n===null||Number.isInteger(n)&&n>0&&n<=99999)||data.items?.constructor!==Object)throw Error()
  for(const [k,v] of Object.entries(data.items)){
- if(!/^[012]-[1-9]\d{0,4}$/.test(k)||+k.slice(2)>(data.totals[k[0]]||99999)||typeof v.note!=='string'||![-1,0,1,2,3].includes(v.grade)||!Number.isInteger(v.days)||v.days<0||!Number.isFinite(v.at)||!(v.due===null||Number.isFinite(v.due)))throw Error()
+ if(+k[0]>=data.totals.length||!/^[0-9]-[1-9]\d{0,4}$/.test(k)||+k.slice(2)>(data.totals[k[0]]||99999)||typeof v.note!=='string'||![-1,0,1,2,3].includes(v.grade)||!Number.isInteger(v.days)||v.days<0||!Number.isFinite(v.at)||!(v.due===null||Number.isFinite(v.due)))throw Error()
  }
- if(confirm('現在の記録をファイルの内容で置き換えますか？'))save(normalizeSchedule(data),'読み込みました')
+ if(confirm('現在の記録をファイルの内容で置き換えますか？'))save(prepare(data),'読み込みました')
  }catch{alert('ファイルを確認してください')}
  }
 }
@@ -112,8 +122,18 @@ render()
 setInterval(()=>{if(!modal.open&&page!==2)render()},30000)
 window.addEventListener('storage',e=>{if(e.key===key)location.reload()})
 
+function mark(grade,label=''){
+ const kind=grade===0?'cross':grade===1?'triangle':'circle'
+ const shape={
+  circle:'<circle cx="12" cy="12" r="8.7"/>',
+  triangle:'<path d="M12 3 22 20H2Z"/>',
+  cross:'<path d="M5 5 19 19M5 19 19 5"/>'
+ }[kind]
+ return `<span class="mark ${kind}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${shape}</svg>${label}</span>`
+}
+
 function resultLabel(v){
- return ({'-1':'○ 正解',0:'□ 誤答',1:'△ 不安',2:'○ 普通',3:'○ 簡単'})[v.grade]
+ return mark(v.grade,({'-1':'正解',0:'誤答',1:'不安',2:'普通',3:'簡単'})[v.grade])
 }
 
 function assess(previous,grade,now=Date.now()){
@@ -125,12 +145,12 @@ function assess(previous,grade,now=Date.now()){
 function batch(initial){
  const form=openForm('まとめて記録',`
  <div class="range">
- <label>科目<select id="course">${subjects.map((s,i)=>`<option value="${i}" ${initial===i?'selected':''}>${s}</option>`).join('')}</select></label>
+ <label>科目<select id="course">${bySubject((s,i)=>`<option value="${i}" ${initial===i?'selected':''}>${s}</option>`).join('')}</select></label>
  <label>開始番号<input id="first" type="number" inputmode="numeric" min="1" required></label>
  <label>終了番号<input id="last" type="number" inputmode="numeric" min="1" required></label>
  </div>
- <div class="bulk"><button type="button" id="fill">未選択をすべて○</button><button type="button" id="clear">選択解除</button></div>
- <div class="legend">○ 正解　△ 不安（翌日）　□ 誤答（翌日）</div>
+ <div class="bulk"><button type="button" id="fill" aria-label="未選択をすべて正解にする">未選択をすべて${mark(-1)}</button><button type="button" id="clear">選択解除</button></div>
+ <div class="legend">${mark(-1,'正解')}${mark(1,'不安（翌日）')}${mark(0,'誤答（翌日）')}</div>
  <div id="answers"></div>
  <div class="batchFoot"><small id="summary" aria-live="polite"></small><button class="primary" id="commit">保存</button></div>`)
  form.classList.add('batch')
@@ -169,8 +189,8 @@ function batch(initial){
   list.innerHTML=keys.map(k=>{
    const prev=db.items[k],n=k.slice(2)
    return `<div class="answer"><div class="choices">
-    <div><b>第${n}問</b>${prev?`<small>前回 ${resultLabel(prev)[0]}</small>`:''}</div>
-    ${[[-1,'○','正解'],[1,'△','不安'],[0,'□','誤答']].map(([g,s,label])=>`<button type="button" data-key="${k}" data-grade="${g}" aria-label="第${n}問 ${label}">${s}</button>`).join('')}
+    <div><b>第${n}問</b>${prev?`<small>前回 ${resultLabel(prev)}</small>`:''}</div>
+    ${[[-1,'正解'],[1,'不安'],[0,'誤答']].map(([g,label])=>`<button type="button" data-key="${k}" data-grade="${g}" aria-label="第${n}問 ${label}">${mark(g)}</button>`).join('')}
     <button type="button" class="pen" aria-label="第${n}問のメモ" aria-expanded="false">メモ</button>
    </div><textarea hidden maxlength="3000" data-note="${k}" aria-label="第${n}問のメモ欄" placeholder="評価と一緒に保存されます"></textarea></div>`
   }).join('')

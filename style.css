@@ -91,7 +91,6 @@ form button[aria-label="閉じる"]{
 dialog{max-height:92dvh;overscroll-behavior:contain}
 body:has(dialog[open]){overflow:hidden}
 dialog input,dialog select,dialog textarea{font-size:16px;min-width:0}
-dialog .unsure{color:#96620f}
 .batch{display:flex;flex-direction:column;max-height:calc(92dvh - 52px)}
 .range,.choices{display:grid;align-items:center;gap:8px}
 .range{grid-template-columns:1.2fr 1fr 1fr}
@@ -106,10 +105,6 @@ dialog .unsure{color:#96620f}
 .choices small{display:block;font-size:11px}
 .choices button{height:44px;padding:0;font-size:22px;line-height:1}
 .choices .pen{font-size:12px;border:0;color:#526764}
-[data-grade="-1"]{--ink:#107266}
-[data-grade="1"]{--ink:#95600a}
-[data-grade="0"]{--ink:#b1413b}
-.choices [aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .batchFoot{padding-top:12px}
 .batchFoot button{width:46%;min-height:44px;padding:8px}
 button:disabled{opacity:.55;cursor:default}
@@ -121,3 +116,47 @@ button:disabled{opacity:.55;cursor:default}
  form .row:not(:first-child) button{font-size:13px;padding-inline:3px}
 }
 @media(max-height:550px){.batch{max-height:none}#answers{max-height:55dvh}}
+
+.mark{display:inline-flex;align-items:center;vertical-align:middle;gap:4px;font-weight:700;color:var(--ink);white-space:nowrap}
+.circle{--ink:#087660;--tint:#edf9f5}
+.triangle{--ink:#996000;--tint:#fffaec}
+.cross{--ink:#be383e;--tint:#fff3f3}
+.mark svg{width:1.12em;height:1.12em}
+.legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px}
+.choices [data-grade]{padding:0;border:0;background:none}
+.choices [data-grade] .mark{
+ width:100%;height:100%;justify-content:center;border-radius:9px;
+ background:var(--tint);border:1px solid color-mix(in srgb,var(--ink) 24%,white)
+}
+.choices [aria-pressed=true] .mark{color:white;background:var(--ink);border-color:var(--ink)}
+.choices [aria-pressed=true] svg{stroke-width:3.5}
+.choices small .mark{gap:2px}
+@media(max-width:370px){
+ .legend .mark{gap:2px}
+ .choices small{font-size:10px}
+}
+.totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-bottom:18px}
+.totals label,.totals input{margin:0}
+.totals input{margin-top:4px}
+@media(max-width:760px){
+ .cards{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ article{padding:12px}
+ article h2{font-size:16px;gap:5px}
+ article .badge{padding:6px;border-radius:8px}
+ article .badge svg{width:18px;height:18px}
+ article .row{flex-wrap:wrap;gap:2px}
+ article b{font-size:18px}
+ article small{font-size:12px}
+ article button{font-size:13px;gap:3px;padding:10px 0}
+ article .track{margin:7px 0 12px}
+ .range{grid-template-columns:1.5fr 1fr 1fr}
+ .range select{padding-inline:2px}
+}
+@media(max-width:370px){
+ .cards{gap:7px}
+ article{padding:9px}
+ article h2{font-size:15px}
+ article button svg{width:16px}
+ .range{grid-template-columns:1fr 1fr}
+ .range label:first-child{grid-column:span 2}
+}
