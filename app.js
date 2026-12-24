@@ -14,11 +14,12 @@ const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 const subjects=['憲法','民法','刑法'], grades=['もう一度','難しい','普通','簡単'], tabs=['ホーム','復習','学習記録']
 const key='tanto-v1'
 let db=JSON.parse(localStorage.getItem(key))||{totals:[null,null,null],items:{}}, page=0, filter='',timer
+normalizeSchedule(db)
 const rows=()=>Object.entries(db.items).sort((a,b)=>b[1].at-a[1].at)
 const queue=()=>rows().filter(([,v])=>v.due).sort((a,b)=>a[1].due-b[1].due)
 const due=()=>queue().filter(([,v])=>v.due<=Date.now())
 const title=id=>subjects[id[0]]+'　第'+id.slice(2)+'問'
-const date=t=>new Date(t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+const date=t=>new Date(t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})
 const escapeText=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;')
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',3200)}
 function save(next,msg){
@@ -70,7 +71,7 @@ function record(i,id,review=false){
  const f=openForm(review?'復習する':'学習を記録',`<label>科目<select id="subject" ${old?'disabled':''}>${subjects.map((s,j)=>`<option value="${j}" ${i===j?'selected':''}>${s}</option>`).join('')}</select></label>
  <label>問題番号<input type="number" id="num" min="1" required value="${old?id.slice(2):''}" ${old?'readonly':''}></label>
  <label>メモ（任意）<textarea maxlength="3000" placeholder="間違えた理由や条文など"></textarea></label>
- ${review?`<p>次回の復習まで</p><div class="row">${grades.map((g,j)=>`<button value="${j}" class="${j===0?'wrong':''}"><span>${g}<br><small>${j?advance(old,j).days+'日':'10分'}</small></span></button>`).join('')}</div>`:`<div class="row"><button value="-1" class="primary">○ 正解</button><button value="1" class="unsure">△ 不安</button><button value="0" class="wrong">□ 誤答</button></div>${old?'<div class="row"><button type="button" id="del">削除</button><button value="memo">メモを保存</button></div>':''}`}`)
+ ${review?`<p>次回の復習まで</p><div class="row">${grades.map((g,j)=>`<button value="${j}" class="${j===0?'wrong':''}"><span>${g}<br><small>${advance(old,j).days+'日後'}</small></span></button>`).join('')}</div>`:`<div class="row"><button value="-1" class="primary">○ 正解</button><button value="1" class="unsure">△ 不安</button><button value="0" class="wrong">□ 誤答</button></div>${old?'<div class="row"><button type="button" id="del">削除</button><button value="memo">メモを保存</button></div>':''}`}`)
  $('textarea').value=old?.note||''
  if($('#del'))$('#del').onclick=()=>{if(confirm('この問題の記録を削除しますか？')){const items={...db.items};delete items[id];save({...db,items},'削除しました')}}
  f.onsubmit=e=>{
@@ -103,7 +104,7 @@ function settings(){
  for(const [k,v] of Object.entries(data.items)){
  if(!/^[012]-[1-9]\d{0,4}$/.test(k)||+k.slice(2)>(data.totals[k[0]]||99999)||typeof v.note!=='string'||![-1,0,1,2,3].includes(v.grade)||!Number.isInteger(v.days)||v.days<0||!Number.isFinite(v.at)||!(v.due===null||Number.isFinite(v.due)))throw Error()
  }
- if(confirm('現在の記録をファイルの内容で置き換えますか？'))save(data,'読み込みました')
+ if(confirm('現在の記録をファイルの内容で置き換えますか？'))save(normalizeSchedule(data),'読み込みました')
  }catch{alert('ファイルを確認してください')}
  }
 }
@@ -129,7 +130,7 @@ function batch(initial){
  <label>終了番号<input id="last" type="number" inputmode="numeric" min="1" required></label>
  </div>
  <div class="bulk"><button type="button" id="fill">未選択をすべて○</button><button type="button" id="clear">選択解除</button></div>
- <div class="legend">○ 正解　△ 不安（翌日）　□ 誤答（10分後）</div>
+ <div class="legend">○ 正解　△ 不安（翌日）　□ 誤答（翌日）</div>
  <div id="answers"></div>
  <div class="batchFoot"><small id="summary" aria-live="polite"></small><button class="primary" id="commit">保存</button></div>`)
  form.classList.add('batch')
