@@ -55,7 +55,8 @@ $('#settings').innerHTML=icon('gear')
 $('#settings').onclick=settings
 function go(i){if(i===3)selectedDay=reviewDay(Date.now());page=i;render();window.scrollTo(0,0)}
 function render(){
- $('nav').innerHTML=tabs.map((t,i)=>`<button onclick="go(${i})" class="${page===i?'active':''}">${icon(['grid','repeat','list','calendar'][i])}${t}</button>`).join('')
+ main.dataset.view=['home','records','records','calendar','board'][page]
+ $('nav').innerHTML=tabs.map((t,i)=>`<button onclick="go(${i})" class="${(page===4?0:page)===i?'active':''}">${icon(['grid','repeat','list','calendar'][i])}${t}</button>`).join('')
  if(page===3)return calendarView()
  if(page===4)return boardView()
  const q=queue(), n=due().length
@@ -64,7 +65,11 @@ function render(){
  if(page){
  const entries=page===1?q:rows().filter(([id])=>id.startsWith(filter))
  main.innerHTML=`<div class="row"><h1>${page===1?'復習予定':'学習記録'}</h1>${page===1?`<button onclick="start()">復習を始める（${n}）</button>`:`<button onclick="record(+filter)">＋ 記録する</button>`}</div>${page===2?'<p class="muted">問題ごとの最新結果</p><select aria-label="科目" onchange="filter=this.value;render()"><option value="">全科目</option>'+bySubject((s,i)=>`<option value="${i}" ${filter==i&&filter!==''?'selected':''}>${s}</option>`).join('')+'</select>':''}
- ${entries.map(([id,v])=>`<section class="panel"><div class="row"><b>${title(id)}</b><button onclick="record(${id[0]},'${id}',${page===1})">${page===1?'復習する':'記録・編集'}</button></div><small>${resultLabel(v)} ・ ${date(v.at)}${v.due?'　次回 '+(v.due<=Date.now()?'復習できます':date(v.due)):''}</small>${page===2?`<p class="note">${escapeText(v.note)}</p>`:''}</section>`).join('')||'<section class="panel">該当する問題はありません。</section>'}`
+ <div class="recordList">${entries.map(([id,v])=>{
+  const ready=v.due&&v.due<=Date.now()
+  return `<section class="recordEntry"><div><b>${title(id)}</b><div class="meta">${resultLabel(v)}<span>${date(v.at)} 記録</span>${v.due?`<span class="${ready?'ready':''}">${ready?'復習できます':'次回 '+date(v.due)}</span>`:''}</div></div>
+  <button onclick="record(${id[0]},'${id}',${page===1})">${page===1?'復習する':'記録・編集'}</button>${page===2&&v.note?`<p class="note">${escapeText(v.note)}</p>`:''}</section>`
+ }).join('')||`<div class="empty">${icon(page===1?'repeat':'book')}該当する問題はありません。</div>`}</div>`
  return
  }
  main.innerHTML=`<div class="row"><h1>学習ダッシュボード</h1><time>${new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'})}</time></div>
@@ -72,7 +77,7 @@ function render(){
  <div class="row"><h2>科目別の進捗</h2><button class="link" onclick="settings()">問題数を設定 ${icon('gear')}</button></div>
  <div class="cards">${bySubject((s,i)=>{
  const count=counts[i],total=db.totals[i],pct=total?+(count*100/total).toFixed(1):0
- return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i])}</span>${s}</h2><div class="row" style="margin-top:16px"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong style="font-size:16px;color:var(--c)">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button><div class="shortcuts"><button onclick="board(${i})">問題一覧</button><button onclick="board(${i},0)" aria-label="${s}の誤答だけ">${mark(0,'だけ')}</button></div></article>`
+ return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i])}</span>${s}</h2><div class="row progressCount"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong class="percent">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button><div class="shortcuts"><button onclick="board(${i})">問題一覧</button><button onclick="board(${i},0)" aria-label="${s}の誤答だけ">${mark(0,'だけ')}</button></div></article>`
  }).join('')}</div>
  <div class="row"><h2>${icon('calendar')}今後7日間の復習</h2><button class="link" onclick="go(1)">一覧を見る →</button></div>
  <section class="panel week">${Array.from({length:7},(_,i)=>{
@@ -91,7 +96,7 @@ function start(){
 function openForm(t,html){
  modal.innerHTML=`<form><div class="row"><h2>${t}</h2><button type="button" onclick="modal.close()" aria-label="閉じる">×</button></div>${html}</form>`
  if(!modal.open)modal.showModal()
- return $('form')
+ return modal.querySelector('form')
 }
 function record(i,id,review=false){
  if(!id)return batch(i)
@@ -346,17 +351,23 @@ function calendarView(){
  const start=new Date(y,m,1),end=new Date(y,m+1,0).getDate()
  const daily=t=>Object.entries(db.history[t]||{}).filter(([k])=>k.startsWith(calendarCourse))
  const entries=daily(selectedDay)
+ let monthCount=0,activeDays=0
  const cells=[]
  for(let n=1;n<=end;n++){
   const day=+new Date(y,m,n),answers=daily(day).map(([,v])=>v)
-  cells.push(`<button data-day="${day}" class="${day===today?'today':''}" aria-pressed="${day===selectedDay}" ${n===1?'style="grid-column-start:'+(start.getDay()+1)+'"':''}><span>${n}</span>${answers.length?`<b>${answers.length}問</b><div>${signs.map(g=>`<i style="flex:${answers.filter(a=>a===g).length}"></i>`).join('')}</div>`:''}</button>`)
+  monthCount+=answers.length
+  if(answers.length)activeDays++
+  const counts=signs.map(g=>answers.filter(a=>a===g).length)
+  cells.push(`<button data-day="${day}" class="${answers.length?'studied':''}" aria-label="${m+1}月${n}日 ${answers.length}問 正解${counts[0]} 不安${counts[1]} 誤答${counts[2]}" aria-pressed="${day===selectedDay}" ${day===today?'aria-current="date"':''} ${n===1?'style="grid-column-start:'+(start.getDay()+1)+'"':''}><span>${n}</span>${answers.length?`<b>${answers.length}<em>問</em></b><div>${counts.map(count=>`<i style="flex:${count}"></i>`).join('')}</div>`:''}</button>`)
  }
- main.innerHTML=`<div class="row"><h1>学習カレンダー</h1><button onclick="go(3)">今日</button></div>
- <section class="panel calendar">
- <select aria-label="科目" id="calendarCourse"><option value="">全科目</option>${bySubject((s,i)=>`<option value="${i}" ${calendarCourse===String(i)?'selected':''}>${s}</option>`).join('')}</select>
- <div class="row"><button id="before" aria-label="前月">‹</button><h2>${y}年${m+1}月</h2><button id="after" aria-label="翌月">›</button></div>
+ main.innerHTML=`<div class="row"><h1>学習カレンダー</h1><button onclick="go(3)">${icon('calendar')}今日</button></div>
+ <div class="calLayout"><section class="panel calendar">
+ <div class="calTools"><button id="before" aria-label="前月">‹</button><h2>${y}年${m+1}月</h2><button id="after" aria-label="翌月">›</button>
+ <select aria-label="科目" id="calendarCourse"><option value="">全科目</option>${bySubject((s,i)=>`<option value="${i}" ${calendarCourse===String(i)?'selected':''}>${s}</option>`).join('')}</select></div>
+ <div class="monthSummary">学習日数 <b>${activeDays}日</b><span></span>解いた問題 <b>${monthCount.toLocaleString()}問</b></div>
  <div class="month">${[...'日月火水木金土'].map(w=>`<small>${w}</small>`).join('')}${cells.join('')}</div>
- <div class="boardHead"><h2>${m+1}月${d.getDate()}日　${entries.length}問</h2><div class="stats">${breakdown(entries.map(([,g])=>g))}</div></div>
+ <div class="calKey">${signs.map(g=>mark(g,names[g])).join('')}</div></section>
+ <section class="panel dayDetail"><div class="boardHead" aria-live="polite"><h2>${m+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）</h2><b>${entries.length}問</b><div class="stats">${breakdown(entries.map(([,g])=>g))}</div></div>
  ${bySubject((s,i)=>{
   const subset=entries.filter(([id])=>+id[0]===i)
   if(!subset.length)return ''
@@ -364,8 +375,8 @@ function calendarView(){
    const numbers=subset.filter(([,v])=>v===g).map(([id])=>+id.slice(2)).sort((a,b)=>a-b)
    return numbers.length?`<div>${mark(g,names[g]+' '+numbers.length+'問')}<span>${numbers.join('、')}</span></div>`:''
   }).join('')}</section>`
- }).join('')||'<p class="helper">この日の記録はありません。</p>'}
- <p class="helper">同じ問題は1日1問として、その日の最後の評価で集計します。</p></section>`
+ }).join('')||`<div class="empty">${icon('book')}この日の記録はありません。</div>`}
+ <p class="helper">同じ問題は1日1問として、その日の最後の評価で集計します。</p></section></div>`
  $('#calendarCourse').onchange=e=>{calendarCourse=e.target.value;calendarView()}
  $('#before').onclick=()=>{selectedDay=+new Date(y,m-1,1);calendarView()}
  $('#after').onclick=()=>{selectedDay=+new Date(y,m+1,1);calendarView()}
