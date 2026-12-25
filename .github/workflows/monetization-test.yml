@@ -1,0 +1,34 @@
+name: Tanto monetization simulator (test only)
+on:
+  push:
+    branches: ['prepare/monetization-v1.1']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: .github/ios
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          sudo xcode-select --switch /Applications/Xcode_26.3.app
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test monetization.test.cjs
+          node prepare.mjs
+          node --check www/app.js
+          node --check www/schedule.js
+          ./node_modules/.bin/cap add ios
+          python3 configure.py
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
+      - name: Build unsigned simulator app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          test -s build/Build/Products/Debug-iphonesimulator/App.app/public/index.html

@@ -1,0 +1,6 @@
+main { padding-bottom: calc(48px + env(safe-area-inset-bottom) + var(--tanto-native-ad-space, 0px)); }
+#toast:not(:empty) { bottom: calc(18px + env(safe-area-inset-bottom) + var(--tanto-native-ad-space, 0px)); }
+#tanto-monetization { display:grid; gap:10px; }
+#tanto-monetization p { font-size:14px; }
+#tanto-monetization button:disabled { opacity:.55; cursor:default; }
+#tanto-monetization a { color:#10675d; }

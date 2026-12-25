@@ -1,10 +1,17 @@
 from pathlib import Path
-import plistlib, shutil
+import plistlib, shutil, json, re
 root = Path('ios/App/App')
 info = root / 'Info.plist'
 settings = plistlib.loads(info.read_bytes())
 settings['CFBundleDevelopmentRegion'] = 'ja'
 settings['CFBundleLocalizations'] = ['ja']
+config = json.loads(Path('monetization-config.json').read_text())
+settings['GADApplicationIdentifier'] = config['appId']
+settings['GADDelayAppMeasurementInit'] = True
+settings['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': 'cstr6suwn9.skadnetwork'}]
+# No ATT prompt: this draft does not request personalized ads or IDFA access.
+settings.pop('NSUserTrackingUsageDescription', None)
+settings['ITSAppUsesNonExemptEncryption'] = False
 info.write_bytes(plistlib.dumps(settings))
 assets = root / 'Assets.xcassets'
 shutil.copyfile('icon-1024.png', assets/'AppIcon.appiconset/AppIcon-512@2x.png')
@@ -28,4 +35,4 @@ if 'PrivacyInfo.xcprivacy' not in text:
                 )
     text = ''.join(lines)
 assert text.count('PrivacyInfo.xcprivacy in Resources') == 2
-project.write_text(text.replace('developmentRegion = en;', 'developmentRegion = ja;'))
+project.write_text(re.sub(r'MARKETING_VERSION = [^;]+;', 'MARKETING_VERSION = 1.1;', text.replace('developmentRegion = en;', 'developmentRegion = ja;')))
