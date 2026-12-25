@@ -53,16 +53,14 @@ jobs:
               return tuple(int(x) for x in re.findall(r'\d+', s))
           rows = [d for k in sorted(devices, key=runtime_key, reverse=True)
                   if 'iOS-' in k for d in devices[k] if d.get('isAvailable')]
+          # Current iPhone images are already registered from the real device.
+          # Capture only the missing iPad image for this release.
           models = {
-              'iphone-medium': r'^iPhone (?:17|16|15|14)(?: Pro)?$',
               'ipad-13': r'^iPad (?:Pro|Air).*(?:13-inch|12\.9-inch)',
-              'iphone-large': r'^iPhone (?:17|16|15|14) (?:Pro Max|Plus)$',
           }
           for kind, pattern in models.items():
               d = next((d for d in rows if re.search(pattern, d['name'], re.I)), None)
               if not d:
-                  if kind == 'iphone-large':
-                      continue
                   raise SystemExit('No suitable simulator for ' + kind)
               print(kind, d['udid'], d['name'], sep='\t')
           PY
@@ -72,6 +70,21 @@ jobs:
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
             xcrun simctl install "$udid" "$app"
+            # Only on the ephemeral CI simulator: choose the denied ATT state
+            # so App Store images show the actual UI without a system permission modal.
+            # Never grant tracking or alter the release app, SDK or signed bundle.
+            if xcrun simctl privacy "$udid" revoke user-tracking "$bundle" || xcrun simctl privacy "$udid" revoke usertracking "$bundle"; then
+              echo "Simulator ATT permission denied using simctl"
+            else
+              # Some Xcode versions do not expose ATT through simctl privacy.
+              # Use the documented AppleSimulatorUtils userTracking=NO option.
+              if ! command -v applesimutils >/dev/null 2>&1; then
+                brew tap wix/brew
+                HOMEBREW_NO_AUTO_UPDATE=1 brew install applesimutils
+              fi
+              applesimutils --byId "$udid" --bundle "$bundle" --setPermissions "userTracking=NO"
+              xcrun simctl bootstatus "$udid" -b
+            fi
             xcrun simctl launch "$udid" "$bundle"
             sleep 8
             xcrun simctl io "$udid" screenshot "$kind.png"
@@ -79,7 +92,7 @@ jobs:
             width=$(sips -g pixelWidth "screenshots/$kind.jpg" | awk '/pixelWidth:/{print $2}')
             height=$(sips -g pixelHeight "screenshots/$kind.jpg" | awk '/pixelHeight:/{print $2}')
             case "$kind:$width:$height" in
-              iphone-medium:1179:2556|iphone-medium:1206:2622|ipad-13:2064:2752|ipad-13:2048:2732|iphone-large:1260:2736|iphone-large:1290:2796|iphone-large:1320:2868) ;;
+              ipad-13:2064:2752|ipad-13:2048:2732) ;;
               *) echo "::error::Unexpected App Store screenshot dimensions: $kind $width x $height"; exit 1 ;;
             esac
             xcrun simctl shutdown "$udid"
