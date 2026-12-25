@@ -26,6 +26,24 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           node --test monetization.test.cjs ../../subjects.test.cjs
           node prepare.mjs
+          # This is an unsigned simulator-only screenshot build, never a
+          # distribution build. Preserve the current app UI and all ad gates;
+          # simply do not display the ATT system modal during image capture.
+          # On a clean simulator the real OS authorization remains undetermined,
+          # so the existing gate returns false and no ads are initialized.
+          # The normal ATT prompt was already captured in Run 51818652903.
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          config = json.loads(Path('monetization-config.json').read_text())
+          assert config['mode'] == 'test', 'Screenshot workflow must use demo ads only'
+          p = Path('www/app.js')
+          s = p.read_text()
+          before = 'const allowed = await trackingGate(true);'
+          after = 'const allowed = await trackingGate(false);'
+          assert s.count(before) == 1, 'ATT screenshot anchor changed'
+          p.write_text(s.replace(before, after, 1))
+          PY
           node --check www/app.js
           node --check www/schedule.js
           node --check www/subjects.js
@@ -53,16 +71,14 @@ jobs:
               return tuple(int(x) for x in re.findall(r'\d+', s))
           rows = [d for k in sorted(devices, key=runtime_key, reverse=True)
                   if 'iOS-' in k for d in devices[k] if d.get('isAvailable')]
+          # Current iPhone images are already registered from the real device.
+          # Capture only the missing iPad image for this release.
           models = {
-              'iphone-medium': r'^iPhone (?:17|16|15|14)(?: Pro)?$',
               'ipad-13': r'^iPad (?:Pro|Air).*(?:13-inch|12\.9-inch)',
-              'iphone-large': r'^iPhone (?:17|16|15|14) (?:Pro Max|Plus)$',
           }
           for kind, pattern in models.items():
               d = next((d for d in rows if re.search(pattern, d['name'], re.I)), None)
               if not d:
-                  if kind == 'iphone-large':
-                      continue
                   raise SystemExit('No suitable simulator for ' + kind)
               print(kind, d['udid'], d['name'], sep='\t')
           PY
@@ -70,7 +86,7 @@ jobs:
             echo "Capturing $model ($kind)"
             xcrun simctl boot "$udid" || true
             xcrun simctl bootstatus "$udid" -b
-            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
+            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
             xcrun simctl install "$udid" "$app"
             xcrun simctl launch "$udid" "$bundle"
             sleep 8
@@ -79,7 +95,7 @@ jobs:
             width=$(sips -g pixelWidth "screenshots/$kind.jpg" | awk '/pixelWidth:/{print $2}')
             height=$(sips -g pixelHeight "screenshots/$kind.jpg" | awk '/pixelHeight:/{print $2}')
             case "$kind:$width:$height" in
-              iphone-medium:1179:2556|iphone-medium:1206:2622|ipad-13:2064:2752|ipad-13:2048:2732|iphone-large:1260:2736|iphone-large:1290:2796|iphone-large:1320:2868) ;;
+              ipad-13:2064:2752|ipad-13:2048:2732) ;;
               *) echo "::error::Unexpected App Store screenshot dimensions: $kind $width x $height"; exit 1 ;;
             esac
             xcrun simctl shutdown "$udid"

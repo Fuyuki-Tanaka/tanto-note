@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {hasAdFreeEntitlement,countGuideSession,interstitialReservation}=require('./monetization.js');
+const {hasAdFreeEntitlement,countGuideSession,interstitialReservation,createTrackingGate}=require('./monetization.js');
 const id='net.xdcyw.tanto.adfree.monthly';
 const purchase={productIdentifier:id,productType:'subs',isUpgraded:false};
 test('only exact current subscription grants ad removal',()=>{
@@ -41,4 +41,28 @@ test('invalid or future interstitial history fails closed',()=>{
   assert.equal(interstitialReservation(null,now),null);
   assert.equal(interstitialReservation([now+1],now),null);
   assert.equal(interstitialReservation(['bad'],now),null);
+});
+
+test('ATT is checked first and prompts only once when undetermined', async()=>{
+  let status='notDetermined', prompts=0;
+  const gate=createTrackingGate({trackingAuthorizationStatus:async()=>({status}), requestTrackingAuthorization:async()=>{prompts++;status='authorized';}});
+  assert.equal(await gate(),false);
+  assert.equal(prompts,0);
+  assert.equal(await gate(true),true);
+  assert.equal(prompts,1);
+  status='denied';
+  assert.equal(await gate(true),false);
+  status='notDetermined';
+  assert.equal(await gate(true),false);
+  assert.equal(prompts,1);
+});
+test('ATT denied, restricted, unknown, or SDK error fail closed',async()=>{
+  for(const status of ['denied','restricted','unexpected',undefined]){
+    let prompts=0;
+    const gate=createTrackingGate({trackingAuthorizationStatus:async()=>({status}),requestTrackingAuthorization:async()=>{prompts++;}});
+    assert.equal(await gate(true),false);
+    assert.equal(prompts,0);
+  }
+  assert.equal(await createTrackingGate({})(true),false);
+  assert.equal(await createTrackingGate({trackingAuthorizationStatus:async()=>{throw Error('offline')}})(true),false);
 });

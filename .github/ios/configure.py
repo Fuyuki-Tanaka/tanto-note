@@ -73,8 +73,8 @@ skad_ids = [
     "3qcr597p9d.skadnetwork"
 ]
 settings['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': name} for name in skad_ids]
-# No ATT prompt: this draft does not request personalized ads or IDFA access.
-settings.pop('NSUserTrackingUsageDescription', None)
+# Ask for explicit ATT permission before any UMP or ad request. Free learning is independent of permission.
+settings['NSUserTrackingUsageDescription'] = '広告配信や広告効果の測定のため、他社のアプリやWebサイトをまたいで端末識別子が使用される場合があります。学習機能は許可しなくても利用できます。'
 settings['ITSAppUsesNonExemptEncryption'] = False
 info.write_bytes(plistlib.dumps(settings))
 assets = root / 'Assets.xcassets'
