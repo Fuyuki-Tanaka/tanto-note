@@ -50,7 +50,7 @@ function save(next,msg,ids=[]){
  try{localStorage.setItem(key,JSON.stringify(next))}catch{alert('保存できません。ブラウザの空き容量を確認してください。');return}
  db=next;modal.close();render();if(msg)toast(msg)
 }
-$('#logo').innerHTML=icon('book')+'短答ノート'
+$('#logo').innerHTML='<img src="tanto.png" width="33" height="33" alt="" style="border-radius:7px">短答ノート'
 $('#settings').innerHTML=icon('gear')
 $('#settings').onclick=settings
 function go(i){if(i===3)selectedDay=reviewDay(Date.now());page=i;render();window.scrollTo(0,0)}
