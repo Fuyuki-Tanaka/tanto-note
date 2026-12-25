@@ -14,9 +14,33 @@ if (!['test','production'].includes(config.mode) ||
     config.productId !== 'net.xdcyw.tanto.adfree.monthly' ||
     (config.mode === 'production' && [config.appId,config.bannerId,config.interstitialId].some(s=>s.includes('3940256099942544')))) throw Error('Invalid monetization configuration')
 writeFileSync('www/style.css',read('style.css')+'\n'+readFileSync('monetization.css','utf8')+'\n'+readFileSync('native-tabs.css','utf8')+'\n'+readFileSync('interface.css','utf8'))
-writeFileSync('www/privacy.html',read('privacy.html').replace(
-  '開発者による自動同期、広告配信、行動追跡は行いません。',
-  '開発者による自動同期は行いません。iOS版の無料プランでは同意状況に応じてGoogle AdMob SDKによる非パーソナライズ広告（バナー・学習記録完了時の全画面広告）を表示し、広告配信・不正防止・測定に必要な端末・通信情報等をGoogleが扱う場合があります。学習記録やメモを広告SDKへ渡しません。Appleのアプリ内課金により購入状況を確認します。広告非表示プランの有効期間中は広告を表示しません。'))
+// Build the native privacy page from the same version-scoped public policy.
+const escapeHTML = value => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const renderPolicyText = value => {
+  // Only the simple HTTPS links used in PRIVACY.md are supported.
+  const link = /\[([^\]\n]+)\]\((https:\/\/[^\s()]+)\)/g
+  let out='', pos=0
+  for(const match of value.matchAll(link)){
+    out += escapeHTML(value.slice(pos,match.index)) + '<a href="'+escapeHTML(match[2])+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(match[1])+'</a>'
+    pos = match.index+match[0].length
+  }
+  return out+escapeHTML(value.slice(pos))
+}
+const policy = read('PRIVACY.md')
+const blocks = policy.trim().split(/\n\s*\n/)
+if(!blocks.shift()?.startsWith('# 短答ノート プライバシーポリシー') ||
+   !policy.includes('App Tracking Transparency（ATT）') ||
+   !policy.includes('追跡を許可しない場合は広告をリクエストせず') ||
+   !policy.includes('Web版とiOS 1.0には広告・購入機能がありません。')) throw Error('Native privacy policy is incomplete')
+const body = blocks.map(block => {
+  if(block.startsWith('## ')) return '<h2>'+escapeHTML(block.slice(3))+'</h2>'
+  return '<p>'+renderPolicyText(block)+'</p>'
+}).join('\n')
+const policyTemplate = read('privacy.html')
+const policyStart = '<h1>短答ノート プライバシーポリシー</h1>'
+const policyEnd = '</main></body></html>'
+if(!policyTemplate.includes(policyStart)||!policyTemplate.includes(policyEnd)) throw Error('Native privacy template changed')
+writeFileSync('www/privacy.html',policyTemplate.slice(0,policyTemplate.indexOf(policyStart)+policyStart.length)+'\n'+body+'\n'+policyEnd+'\n')
 const html = read('index.html').replace(/<!-- web:start -->[\s\S]*?<!-- web:end -->/g, '')
   .replace('initial-scale=1"', 'initial-scale=1,viewport-fit=cover"')
   .replace(/<title>.*?<\/title>/, '<title>短答ノート</title>')
