@@ -26,6 +26,24 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           node --test monetization.test.cjs ../../subjects.test.cjs
           node prepare.mjs
+          # This is an unsigned simulator-only screenshot build, never a
+          # distribution build. Preserve the current app UI and all ad gates;
+          # simply do not display the ATT system modal during image capture.
+          # On a clean simulator the real OS authorization remains undetermined,
+          # so the existing gate returns false and no ads are initialized.
+          # The normal ATT prompt was already captured in Run 51818652903.
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          config = json.loads(Path('monetization-config.json').read_text())
+          assert config['mode'] == 'test', 'Screenshot workflow must use demo ads only'
+          p = Path('www/app.js')
+          s = p.read_text()
+          before = 'const allowed = await trackingGate(true);'
+          after = 'const allowed = await trackingGate(false);'
+          assert s.count(before) == 1, 'ATT screenshot anchor changed'
+          p.write_text(s.replace(before, after, 1))
+          PY
           node --check www/app.js
           node --check www/schedule.js
           node --check www/subjects.js
@@ -68,23 +86,8 @@ jobs:
             echo "Capturing $model ($kind)"
             xcrun simctl boot "$udid" || true
             xcrun simctl bootstatus "$udid" -b
-            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
+            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
             xcrun simctl install "$udid" "$app"
-            # Only on the ephemeral CI simulator: choose the denied ATT state
-            # so App Store images show the actual UI without a system permission modal.
-            # Never grant tracking or alter the release app, SDK or signed bundle.
-            if xcrun simctl privacy "$udid" revoke user-tracking "$bundle" || xcrun simctl privacy "$udid" revoke usertracking "$bundle"; then
-              echo "Simulator ATT permission denied using simctl"
-            else
-              # Some Xcode versions do not expose ATT through simctl privacy.
-              # Use the documented AppleSimulatorUtils userTracking=NO option.
-              if ! command -v applesimutils >/dev/null 2>&1; then
-                brew tap wix/brew
-                HOMEBREW_NO_AUTO_UPDATE=1 brew install applesimutils
-              fi
-              applesimutils --byId "$udid" --bundle "$bundle" --setPermissions "userTracking=NO"
-              xcrun simctl bootstatus "$udid" -b
-            fi
             xcrun simctl launch "$udid" "$bundle"
             sleep 8
             xcrun simctl io "$udid" screenshot "$kind.png"
