@@ -1,0 +1,11 @@
+/* The native tab bar owns the tab affordances; no duplicate HTML bar. */
+.native-tabs header nav{display:none!important}
+.native-tabs header .wrap{position:relative;justify-content:center;height:58px}
+.native-tabs header #logo{font-size:20px;gap:8px}
+.native-tabs header #settings{position:absolute;right:0;margin:0}
+.native-tabs header{position:sticky;top:0;z-index:5;padding-top:0;background:#fff;isolation:isolate}
+.native-tabs header .wrap{flex-wrap:nowrap;padding-top:0}
+.native-tabs{scroll-behavior:auto}
+.native-tabs button:active{transform:none}
+.native-tabs main{padding-bottom:calc(24px + var(--tanto-native-ad-space,0px))}
+.native-tabs #toast:not(:empty){bottom:calc(12px + var(--tanto-native-ad-space,0px))}
