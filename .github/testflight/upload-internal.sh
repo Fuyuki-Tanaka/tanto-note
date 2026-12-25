@@ -2,7 +2,7 @@
 set -euo pipefail
 # This is a separate internal beta path. Do not weaken the production upload guard.
 [[ "${GITHUB_REF:-}" == "refs/heads/prepare/monetization-v1.1" ]] || { echo "Internal beta branch required" >&2; exit 1; }
-node -e 'const c=require("./monetization-config.json"); if(c.mode!=="test" || c.appId!=="ca-app-pub-3940256099942544~1458002511" || c.bannerId!=="ca-app-pub-3940256099942544/2435281174") throw Error("Official demo ads required for internal beta");'
+node -e 'const c=require("./monetization-config.json"); if(c.mode!=="test" || c.appId!=="ca-app-pub-3940256099942544~1458002511" || c.bannerId!=="ca-app-pub-3940256099942544/2435281174" || c.interstitialId!=="ca-app-pub-3940256099942544/4411468910") throw Error("Official demo ads required for internal beta");'
 : "${TEAM_ID:?Missing APPLE_TEAM_ID}" "${KEY_ID:?Missing ASC_KEY_ID}"
 : "${ISSUER_ID:?Missing ASC_ISSUER_ID}" "${PRIVATE_KEY:?Missing ASC_PRIVATE_KEY}"
 [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ && "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]]

@@ -362,3 +362,27 @@ dialog .row:first-child{padding-bottom:10px;border-bottom:1px solid var(--line)}
 .archived-subjects summary{cursor:pointer;font-weight:600}
 .archived-subjects .row{padding-top:8px;overflow-wrap:anywhere}
 .cards h2,.boardHead h1{overflow-wrap:anywhere}
+
+/* Per-question answer history. Explicit answer events are distinct even on
+   the same day; the calendar remains a unique-question daily summary. */
+.subject-attempts{display:block;font-size:11px;color:var(--muted);margin:-5px 0 9px}
+.record-actions{display:grid;gap:6px;min-width:80px}
+.recordEntry .history-link{color:var(--brand);background:white;border:1px solid var(--line);font-size:12px;min-height:42px}
+.attempt-count{color:var(--brand);font-weight:650}
+.attempt-details{margin:12px 0;border:1px solid var(--line);border-radius:14px;background:#f7faf8;overflow:hidden}
+.attempt-details summary{cursor:pointer;min-height:44px;padding:10px 13px;color:var(--brand);font-size:14px;font-weight:650}
+.attempt-details .attempt-card{padding:0 12px 12px}
+.attempt-card h3{font-size:14px;margin:0 0 8px;color:var(--muted)}
+.attempt-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--wash);border-radius:13px;padding:13px}
+.attempt-summary strong{display:flex;align-items:baseline;gap:3px;font-size:32px;line-height:1;color:var(--brand);letter-spacing:0}
+.attempt-summary strong small{font-size:12px}
+.attempt-summary>span{display:flex;flex-wrap:wrap;gap:8px;font-size:13px}
+.attempt-list{margin:10px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:13px;background:white;overflow:hidden;max-height:45dvh;overflow-y:auto}
+.attempt-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px}
+.attempt-list li+li{border-top:1px solid var(--line)}
+.attempt-list li>span:first-child{display:grid;gap:2px;min-width:0}
+.attempt-list li time,.attempt-list small{font-size:12px;line-height:1.35}
+.attempt-card .attempt-hint{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0}
+.history-form h2{overflow-wrap:anywhere;line-height:1.35}
+.history-form .attempt-list{max-height:60dvh}
+@media(max-width:380px){.record-actions{min-width:74px}.record-actions button{font-size:12px!important;padding:6px!important}.attempt-summary{padding:10px}.attempt-summary>span{gap:5px}.attempt-summary strong{font-size:27px}}

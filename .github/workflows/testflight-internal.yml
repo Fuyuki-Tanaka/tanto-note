@@ -1,5 +1,5 @@
 name: Tanto Note 2.0 Internal TestFlight
-# Retry internal-only UI beta after correcting iOS availability and legacy safe layout.
+# Internal-only beta: answer history, settings hub and capped demo interstitials.
 on:
   push:
     branches: ['prepare/monetization-v1.1']

@@ -2,5 +2,6 @@
   "mode": "test",
   "appId": "ca-app-pub-3940256099942544~1458002511",
   "bannerId": "ca-app-pub-3940256099942544/2435281174",
-  "productId": "net.xdcyw.tanto.adfree.monthly"
+  "productId": "net.xdcyw.tanto.adfree.monthly",
+  "interstitialId": "ca-app-pub-3940256099942544/4411468910"
 }

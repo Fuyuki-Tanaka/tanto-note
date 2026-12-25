@@ -22,6 +22,7 @@ function prepare(data){
   data.history={}
   logAnswers(data,Object.keys(data.items))
  }
+ migrateAttempts(data)
  return normalizeSchedule(data)
 }
 prepare(db)
@@ -29,6 +30,28 @@ const rows=()=>Object.entries(db.items).filter(([k])=>isActiveSubject(db,subject
 const queue=()=>rows().filter(([,v])=>v.due).sort((a,b)=>a[1].due-b[1].due)
 const due=()=>queue().filter(([,v])=>v.due<=Date.now())
 const title=id=>escapeText(db.catalog[subjectId(id)].name)+'　第'+questionNumber(id)+'問'
+const answersFor=id=>db.attempts[id]||[]
+const answerCount=id=>answersFor(id).length
+const countLabel=id=>answersFor(id).some(a=>a.source==='legacy')?'累計 '+answerCount(id)+'回以上':'累計 '+answerCount(id)+'回'
+function answerHistoryHTML(id){
+ const list=answersFor(id)
+ const old=list.some(a=>a.source==='legacy')
+ const counts=[-1,1,0].map(g=>list.filter(a=>attemptSymbol(a.grade)===g).length)
+ return `<section class="attempt-card"><h3>回答履歴</h3>
+  <div class="attempt-summary"><strong>${list.length}<small>回${old?'以上':''}</small></strong><span>${mark(-1,String(counts[0]))} ${mark(1,String(counts[1]))} ${mark(0,String(counts[2]))}</span></div>
+  ${old?'<p class="attempt-hint">旧版の記録は1日ごとの最終結果のみ残っています。表示回数は確認できる分の最低回数です。</p>':''}
+  ${list.length?`<ol class="attempt-list">${[...list].reverse().map((a,i)=>{
+    const d=new Date(a.at),label=d.toLocaleDateString('ja-JP',{year:'numeric',month:'numeric',day:'numeric'})+
+      (a.dateOnly?'': ' '+d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}))
+    return `<li><span><small>第${list.length-i}回${a.source==='legacy'?'（旧版）':''}</small><time>${label}</time></span>
+       <span>${resultLabel(a)}</span></li>`
+  }).join('')}</ol>`:'<p class="attempt-hint">まだ回答履歴はありません。</p>'}
+ </section>`
+}
+function showAnswerHistory(id){
+ const f=openForm(title(id),answerHistoryHTML(id))
+ f.classList.add('history-form');f.onsubmit=e=>e.preventDefault()
+}
 const date=t=>new Date(t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})
 const escapeText=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;').replaceAll("'",'&#39;')
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',3200)}
@@ -40,10 +63,11 @@ function logAnswers(data,ids){
   data.history[day][id]=symbolOf(v)
  }
 }
-function save(next,msg,ids=[]){
+function save(next,msg,ids=[],mode='answer',selectedGrades={}){
  if(ids.length){
   next.history=structuredClone(db.history)
   logAnswers(next,ids)
+  next.attempts=recordAttempts(db.attempts,next.items,ids,mode,selectedGrades)
  }
  try{localStorage.setItem(key,JSON.stringify(next))}catch{alert('保存できません。ブラウザの空き容量を確認してください。');return false}
  db=next
@@ -63,15 +87,16 @@ function render(){
  if(page===3)return calendarView()
  if(page===4)return boardView()
  const q=queue(), n=due().length
- const counts=db.catalog.map(()=>0)
+ const counts=db.catalog.map(()=>0), attemptTotals=db.catalog.map(()=>0)
+ for(const [id,list] of Object.entries(db.attempts))attemptTotals[subjectId(id)]+=list.length
  for(const k of Object.keys(db.items))counts[subjectId(k)]++
  if(page){
- const entries=page===1?q:rows().filter(([id])=>filter===''||subjectId(id)===+filter)
- main.innerHTML=`<div class="row"><h1>${page===1?'復習予定':'学習記録'}</h1>${page===1?`<button onclick="start()">復習を始める（${n}）</button>`:`<button onclick="record(+filter)">＋ 記録する</button>`}</div>${page===2?'<p class="muted">問題ごとの最新結果</p><select aria-label="科目" onchange="filter=this.value;render()"><option value="">全科目</option>'+bySubject((s,i)=>`<option value="${i}" ${filter==i&&filter!==''?'selected':''}>${s}</option>`).join('')+'</select>':''}
+ const entries=page===1?q:[...rows(),...Object.entries(db.attempts).filter(([id,list])=>!db.items[id]&&list.length&&isActiveSubject(db,subjectId(id))).map(([id,list])=>[id,{...list.at(-1),pastOnly:true,due:null}])].filter(([id])=>filter===''||subjectId(id)===+filter).sort((a,b)=>b[1].at-a[1].at)
+ main.innerHTML=`<div class="row"><h1>${page===1?'復習予定':'学習記録'}</h1>${page===1?`<button onclick="start()">復習を始める（${n}）</button>`:`<button onclick="record(+filter)">＋ 記録する</button>`}</div>${page===2?'<p class="muted">問題ごとの回答回数と最新結果</p><select aria-label="科目" onchange="filter=this.value;render()"><option value="">全科目</option>'+bySubject((s,i)=>`<option value="${i}" ${filter==i&&filter!==''?'selected':''}>${s}</option>`).join('')+'</select>':''}
  <div class="recordList">${entries.map(([id,v])=>{
   const ready=v.due&&v.due<=Date.now()
-  return `<section class="recordEntry"><div><b>${title(id)}</b><div class="meta">${resultLabel(v)}<span>${date(v.at)} 記録</span>${v.due?`<span class="${ready?'ready':''}">${ready?'復習できます':'次回 '+date(v.due)}</span>`:''}</div></div>
-  <button onclick="record(${subjectId(id)},'${id}',${page===1})">${page===1?'復習する':'記録・編集'}</button>${page===2&&v.note?`<p class="note">${escapeText(v.note)}</p>`:''}</section>`
+  return `<section class="recordEntry"><div><b>${title(id)}</b><div class="meta">${v.pastOnly?'現在は未記録':resultLabel(v)}<span class="attempt-count">${countLabel(id)}</span><span>${date(v.at)} 記録</span>${v.due?`<span class="${ready?'ready':''}">${ready?'復習できます':'次回 '+date(v.due)}</span>`:''}</div></div>
+  <div class="record-actions">${page===2?`<button type="button" class="history-link" onclick="showAnswerHistory('${id}')">履歴を見る</button>`:''}${v.pastOnly?'':`<button onclick="record(${subjectId(id)},'${id}',${page===1})">${page===1?'復習する':'記録・編集'}</button>`}</div>${page===2&&v.note?`<p class="note">${escapeText(v.note)}</p>`:''}</section>`
  }).join('')||`<div class="empty">${icon(page===1?'repeat':'book')}該当する問題はありません。</div>`}</div>`
  return
  }
@@ -79,8 +104,8 @@ function render(){
  <section class="hero"><h2>${icon('repeat')}今日の復習</h2><div><b>${n}</b> 問</div><button onclick="start()">${n?'復習を始める':q.length?'復習予定を見る':'学習を記録する'} ${icon('arrow')}</button></section>
  <div class="row"><h2>科目別の進捗</h2><button class="link" onclick="settings()">科目・問題数を設定 ${icon('gear')}</button></div>
  <div class="cards">${bySubject((s,i)=>{
- const count=counts[i],total=db.totals[i],pct=total?+(count*100/total).toFixed(1):0
- return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i%8]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i%8]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i%8])}</span>${s}</h2><div class="row progressCount"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong class="percent">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><button onclick="record(${i})">${icon('plus')}まとめて記録</button><div class="shortcuts"><button onclick="board(${i})">問題一覧</button><button onclick="board(${i},0)" aria-label="${s}の誤答だけ">${mark(0,'だけ')}</button></div></article>`
+ const count=counts[i],allAttempts=attemptTotals[i],total=db.totals[i],pct=total?+(count*100/total).toFixed(1):0
+ return `<article style="--c:${['#198579','#506eb3','#bb7535','#506eb3','#487895','#87579a','#6862a0','#ae5552'][i%8]};--bg:${['#e1f4ee','#eaf0fd','#fff0df','#eaf0fd','#e5f3fc','#f5eaf8','#eeedff','#fceae9'][i%8]}"><h2><span class="badge">${icon(['court','scale','hammer','scale','court','book','list','list'][i%8])}</span>${s}</h2><div class="row progressCount"><span><b>${count}</b> <small>/ ${total||'未設定'} 問</small></span><strong class="percent">${total?pct+'%':'—'}</strong></div><div class="track"><div style="width:${pct}%"></div></div><span class="subject-attempts">回答記録 ${allAttempts}回</span><button onclick="record(${i})">${icon('plus')}まとめて記録</button><div class="shortcuts"><button onclick="board(${i})">問題一覧</button><button onclick="board(${i},0)" aria-label="${s}の誤答だけ">${mark(0,'だけ')}</button></div></article>`
  }).join('')}</div>
  <div class="row"><h2>${icon('calendar')}今後7日間の復習</h2><button class="link" onclick="go(1)">一覧を見る →</button></div>
  <section class="panel week">${Array.from({length:7},(_,i)=>{
@@ -107,10 +132,10 @@ function record(i,id,review=false){
  const old=db.items[id]
  const f=openForm(review?'復習する':'学習を記録',`<label>科目<select id="subject" ${old?'disabled':''}>${bySubject((s,j)=>`<option value="${j}" ${i===j?'selected':''}>${s}</option>`).join('')}</select></label>
  <label>問題番号<input type="number" id="num" min="1" required value="${old?questionNumber(id):''}" ${old?'readonly':''}></label>
- <div class="stats">${resultLabel(old)}<small>次回の復習　${old.due?date(old.due):"予定なし"}</small></div><label>メモ（任意）<textarea maxlength="3000" placeholder="間違えた理由や条文など"></textarea></label>
+ <div class="stats">${resultLabel(old)}<small>次回の復習　${old.due?date(old.due):"予定なし"}</small></div><details class="attempt-details"><summary>${countLabel(id)}・過去の回答を見る</summary>${answerHistoryHTML(id)}</details><label>メモ（任意）<textarea maxlength="3000" placeholder="間違えた理由や条文など"></textarea></label>
  ${review?`<p>次回の復習まで</p><div class="row">${grades.map((g,j)=>`<button value="${j}" class="${j===0?'wrong':''}"><span>${g}<br><small>${advance(old,j).days+'日後'}</small></span></button>`).join('')}</div>`:`<div class="row"><button value="-1">${mark(-1,'正解')}</button><button value="1">${mark(1,'不安')}</button><button value="0">${mark(0,'誤答')}</button></div>${old?'<div class="row"><button type="button" id="del">削除</button><button value="memo">メモを保存</button></div>':''}`}`)
  $('textarea').value=old?.note||''
- if($('#del'))$('#del').onclick=()=>{if(confirm('この問題の全日程の記録とメモを削除しますか？')){const items={...db.items};delete items[id];const history=structuredClone(db.history);for(const day of Object.values(history))delete day[id];save({...db,items,history},'削除しました')}}
+ if($('#del'))$('#del').onclick=()=>{if(confirm('この問題の回答履歴・復習予定・メモをすべて削除しますか？')){const items={...db.items};delete items[id];const history=structuredClone(db.history);for(const day of Object.values(history))delete day[id];const attempts={...db.attempts};delete attempts[id];save({...db,items,history,attempts},'削除しました')}}
  f.onsubmit=e=>{
  e.preventDefault()
  const s=$('#subject').value,num=+$('#num').value,k=s+'-'+num,prev=db.items[k]
@@ -120,7 +145,7 @@ function record(i,id,review=false){
  const g=e.submitter.value
  const v=g==='memo'?{...prev}:review?advance(prev,+g):assess(prev,+g)
  v.note=$('textarea').value||(!old&&prev?prev.note:'')
- save({...db,items:{...db.items,[k]:v}},v.due?'次回の復習　'+date(v.due):'記録しました',g==='memo'?[]:[k])
+ save({...db,items:{...db.items,[k]:v}},v.due?'次回の復習　'+date(v.due):'記録しました',g==='memo'?[]:[k],'answer',{[k]:+g})
  if(review&&!modal.open&&due().length)start()
  }
 }
@@ -237,7 +262,7 @@ function batch(initial){
   list.innerHTML=keys.map(k=>{
    const prev=db.items[k],n=questionNumber(k)
    return `<div class="answer"><div class="choices">
-    <div><b>第${n}問</b>${prev?`<small>前回 ${resultLabel(prev)}</small>`:''}</div>
+    <div><b>第${n}問</b>${prev?`<small>前回 ${resultLabel(prev)}・${answerCount(k)}回</small>`:''}</div>
     ${[[-1,'正解'],[1,'不安'],[0,'誤答']].map(([g,label])=>`<button type="button" data-key="${k}" data-grade="${g}" aria-label="第${n}問 ${label}">${mark(g)}</button>`).join('')}
     <button type="button" class="pen" aria-label="第${n}問のメモ" aria-expanded="false">メモ</button>
    </div><textarea hidden maxlength="3000" data-note="${k}" aria-label="第${n}問のメモ欄" placeholder="評価と一緒に保存されます"></textarea></div>`
@@ -279,7 +304,7 @@ function batch(initial){
   for(const k of chosen){
    items[k]={...assess(items[k],selected.get(k),now),note:notes.get(k)??items[k]?.note??''}
   }
-  save({...db,items},chosen.length+'問を記録しました',chosen)
+  save({...db,items},chosen.length+'問を記録しました',chosen,'answer',Object.fromEntries(chosen.map(k=>[k,selected.get(k)])))
  }
  defaults()
 }
@@ -305,9 +330,10 @@ function boardView(){
  const i=courseId,prefix=i+'-',total=db.totals[i]
  const nums=Object.keys(db.items).filter(k=>k.startsWith(prefix)).map(k=>questionNumber(k)).sort((a,b)=>a-b)
  const last=nums.at(-1)||0
+ const historicalLast=Object.keys(db.attempts).filter(k=>k.startsWith(prefix)).reduce((max,k)=>Math.max(max,questionNumber(k)),0)
  const grade=n=>symbolOf(db.items[prefix+n])
  const percent=total?(nums.length*100/total).toFixed(1):0
- const max=total||Math.max(50,last)
+ const max=total||Math.max(50,last,historicalLast)
  const visible=showGrade==='all'||showGrade===null?Array.from({length:max},(_,j)=>j+1).filter(n=>showGrade==='all'||grade(n)===null):nums.filter(n=>grade(n)===showGrade)
  chunk=Math.min(chunk,Math.max(0,Math.ceil(visible.length/500)-1))
  const segment=visible.slice(chunk*500,chunk*500+500)
@@ -320,7 +346,7 @@ function boardView(){
  <div class="switches"><button aria-pressed="${!details}" onclick="details=false;boardView()">○△×をつける</button><button aria-pressed="${details}" onclick="details=true;boardView()">詳細を見る</button></div>
  <div class="pills">${['all',...signs,null].map((g,j)=>`<button aria-pressed="${showGrade===g}" aria-label="${names[g]||'すべて'}" data-filter="${j}">${g==='all'?'すべて':g===null?'未記録':mark(g)}</button>`).join('')}</div>
  ${signs.includes(showGrade)&&visible.length?`<div class="numbers"><button id="copyNums">番号をコピー</button><b>${names[showGrade]} ${visible.length}問</b><p>${visible.join('、')}</p></div>`:''}
- <p class="helper">${!visible.length?'該当する問題はありません。':details?'番号を押すとメモと復習日を確認できます。':'タップで ○ → △ → × → 未記録 に切り替え、自動保存します。'}</p>
+ <p class="helper">${!visible.length?'該当する問題はありません。':details?'番号を押すとメモと復習日を確認できます。':'タップで ○ → △ → × → 未記録 に切り替えます。同じ日の一覧編集は回答回数を増やしません。'}</p>
  ${visible.length>500?`<div class="row"><button onclick="chunk--;boardView()" ${!chunk?'disabled':''}>前へ</button>${chunk+1} / ${Math.ceil(visible.length/500)}<button onclick="chunk++;boardView()" ${(chunk+1)*500>=visible.length?'disabled':''}>次へ</button></div>`:''}
  <div class="matrix">${segment.map(n=>`<button data-num="${n}" aria-label="第${n}問 ${names[grade(n)]}"><span>${n}</span>${grade(n)===null?'':mark(grade(n))}</button>`).join('')}</div></section>`
  $('#setTotal').onsubmit=e=>{
@@ -343,20 +369,23 @@ function boardView(){
   if(!b)return
   const n=+b.dataset.num,id=prefix+n,prev=db.items[id]
   if(details){
-   if(!prev)return toast('第'+n+'問は未記録です')
+   if(!prev)return answerCount(id)?showAnswerHistory(id):toast('第'+n+'問は未記録です')
    return record(i,id)
   }
   const next=[-1,1,0,null][[null,-1,1,0].indexOf(grade(n))]
   const items={...db.items}
   if(next===null){
-   if(prev.note&&!confirm('未記録に戻すとメモも削除されます。続けますか？'))return
+   if(prev.note&&!confirm('未記録に戻すと現在のメモも削除されます。過去の回答履歴は残ります。続けますか？'))return
    delete items[id]
    const history=structuredClone(db.history)
-   delete history[reviewDay(Date.now())]?.[id]
-   save({...db,items,history},'')
+   const now=Date.now(),attempts=clearBoardAttempt(db.attempts,id,now),day=reviewDay(now)
+   const remaining=(attempts[id]||[]).filter(a=>reviewDay(a.at)===day).at(-1)
+   if(remaining){history[day]??={};history[day][id]=attemptSymbol(remaining.grade)}
+   else delete history[day]?.[id]
+   save({...db,items,history,attempts},'')
   }else{
    items[id]={...assess(prev,next),note:prev?.note||''}
-   save({...db,items},'',[id])
+   save({...db,items},'',[id],'board',{[id]:next})
   }
   main.querySelector('[data-num="'+n+'"]')?.focus({preventScroll:true})
  }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Never submit the Google test-ad setup to App Store Connect by mistake.
-node -e 'const c=require("./monetization-config.json"); if(c.mode!=="production" || [c.appId,c.bannerId].some(x=>x.includes("3940256099942544"))) { console.error("Production AdMob configuration and completed privacy review required"); process.exit(1); }'
+node -e 'const c=require("./monetization-config.json"); if(c.mode!=="production" || [c.appId,c.bannerId,c.interstitialId].some(x=>x.includes("3940256099942544"))) { console.error("Production AdMob configuration and completed privacy review required"); process.exit(1); }'
 : "${TEAM_ID:?Missing APPLE_TEAM_ID}" "${KEY_ID:?Missing ASC_KEY_ID}"
 : "${ISSUER_ID:?Missing ASC_ISSUER_ID}" "${PRIVATE_KEY:?Missing ASC_PRIVATE_KEY}"
 [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ && "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]]

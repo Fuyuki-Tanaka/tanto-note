@@ -16,15 +16,30 @@ function countGuideSession(previous={}, now=Date.now()) {
   return {count,last,eligible:count>=3};
 }
 
+const INTERSTITIAL_KEY = 'tanto-interstitial-history-v1';
+const INTERSTITIAL_INTERVAL = 15 * 60 * 1000;
+const INTERSTITIAL_WINDOW = 24 * 60 * 60 * 1000;
+const INTERSTITIAL_MAX = 3;
+
+// Sliding 24-hour limit also works across midnight, app restarts, and clock
+// changes. A presentation attempt consumes a slot even if the SDK fails.
+function interstitialReservation(history, now = Date.now()) {
+  if(!Number.isFinite(now)||!Array.isArray(history)||history.some(t=>!Number.isFinite(t)||t<0||t>now))return null;
+  const recent=history.filter(t=>now-t<INTERSTITIAL_WINDOW).sort((a,b)=>a-b);
+  if(recent.length>=INTERSTITIAL_MAX || recent.length && now-recent.at(-1)<INTERSTITIAL_INTERVAL)return null;
+  return [...recent,now];
+}
+
 function createMonetization(config) {
   const state = { entitlement: null, product: null, ready: false, busy: false, consent: null,
-    banner: 'none', initialized: false, message: '', refreshing: true }
+    banner: 'none', initialized: false, message: '', refreshing: true, interstitialShowing:false }
   let purchases, ads, queue = Promise.resolve(), refreshPromise, retryAfter = 0, panel, launchButton, guideTimer;
+  let interstitialLoaded=0, interstitialPreparing=false, interstitialRetryAfter=0, interstitialGeneration=0;
   const id = config.productId;
   const schedule = () => { queue = queue.then(syncBanner).catch(()=>{}); return queue; };
   const home = () => document.querySelector('main')?.dataset.view === 'home'
     && !document.querySelector('dialog')?.open && !document.hidden;
-  const isEligible = () => state.ready && !state.busy && state.entitlement === false && home();
+  const isEligible = () => state.ready && !state.busy && !state.interstitialShowing && state.entitlement === false && home();
   const setSpace = h => document.documentElement.style.setProperty('--tanto-native-ad-space',
     Math.max(0, Number.isFinite(h) ? h : 0) + 'px');
 
@@ -36,6 +51,53 @@ function createMonetization(config) {
       } catch { try { await ads.removeBanner(); state.banner = 'none'; } catch {} }
     }
     setSpace(0);
+  }
+  function invalidateInterstitial() {
+    interstitialLoaded=0;
+    interstitialGeneration++;
+  }
+  function loadInterstitial() {
+    if(!config.interstitialId || typeof ads?.prepareInterstitial!=='function' || typeof ads.showInterstitial!=='function' || !state.initialized || !state.consent?.canRequestAds ||
+       !isEligible() || state.refreshing || interstitialPreparing ||
+       Date.now()<interstitialRetryAfter || (interstitialLoaded && Date.now()-interstitialLoaded<55*60_000))return;
+    let allowed;
+    try {allowed=interstitialReservation(JSON.parse(localStorage.getItem(INTERSTITIAL_KEY)||'[]'));} catch { return; }
+    if(!allowed)return;
+    interstitialPreparing=true;
+    const generation=interstitialGeneration;
+    ads.prepareInterstitial({adId:config.interstitialId,npa:true,isTesting:config.mode==='test'})
+      .then(info=>{
+        if(generation===interstitialGeneration && state.entitlement===false && state.consent?.canRequestAds && info?.adUnitId)
+          interstitialLoaded=Date.now();
+      })
+      .catch(()=>{interstitialRetryAfter=Date.now()+60_000;})
+      .finally(()=>{interstitialPreparing=false;});
+  }
+  function finishInterstitial() {
+    if(!state.interstitialShowing)return;
+    state.interstitialShowing=false;
+    interstitialLoaded=0;
+    schedule();
+  }
+  function showInterstitialAtBreak(event) {
+    // Only a completed multi-question batch from Home is a natural break.
+    // Never wait for networking or present later on another page.
+    if((event?.detail?.count||0)<2 || !isEligible() || state.refreshing ||
+       !state.initialized || !state.consent?.canRequestAds || !interstitialLoaded ||
+       Date.now()-interstitialLoaded>=55*60_000)return false;
+    try {
+      const next=interstitialReservation(JSON.parse(localStorage.getItem(INTERSTITIAL_KEY)||'[]'));
+      if(!next)return false;
+      localStorage.setItem(INTERSTITIAL_KEY,JSON.stringify(next));
+    } catch {return false;}
+    interstitialLoaded=0;
+    state.interstitialShowing=true;
+    clearTimeout(guideTimer);
+    // The SDK presents its own dismissible overlay. No fake close controls
+    // or forced delay, and no late retry when a load/presentation fails.
+    ads.showInterstitial({adId:config.interstitialId}).catch(()=>finishInterstitial());
+    schedule();
+    return true;
   }
   async function syncBanner() {
     if(!ads) return;
@@ -56,6 +118,7 @@ function createMonetization(config) {
       } catch { retryAfter = Date.now() + 60_000; return; }
     }
     if(!isEligible() || !state.consent?.canRequestAds) return;
+    loadInterstitial();
     // Reserve space before native overlay appears; actual size is handled by events.
     if(state.banner === 'shown') return;
     try {
@@ -88,7 +151,7 @@ function createMonetization(config) {
       </div>
     </section>
     <section class="plan-benefits" aria-label="プランの内容">
-      <div class="plan-feature"><span class="plan-feature-icon" aria-hidden="true">✓</span><div><h2>バナー広告を非表示</h2><p>ホーム画面をすっきり、学習に集中。</p></div></div>
+      <div class="plan-feature"><span class="plan-feature-icon" aria-hidden="true">✓</span><div><h2>すべての広告を非表示</h2><p>バナー・全画面広告なしで、学習に集中。</p></div></div>
       <div class="plan-feature"><span class="plan-feature-icon" aria-hidden="true">✓</span><div><h2>学習機能はすべて無料のまま</h2><p>記録、復習、科目管理は今まで通り。</p></div></div>
     </section>
     <section class="plan-purchase" aria-label="料金と登録">
@@ -107,7 +170,7 @@ function createMonetization(config) {
     <p class="plan-legal"><a href="privacy.html">プライバシーポリシー</a><span aria-hidden="true"> · </span><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">利用規約</a></p>`;
 
   function openPaywall(origin='settings') {
-    modal.classList.remove('native-guide');
+    modal.classList.remove('native-guide','native-settings');
     modal.classList.add('native-paywall');
     const form = openForm('プレミアム','<section id="tanto-monetization"></section>');
     const nav=form.querySelector('.row:first-child');
@@ -171,21 +234,24 @@ function createMonetization(config) {
 
   // Show a small optional invitation after three completed recording sessions
   // on Home, at most once in 14 days. Never interrupt an active review or modal.
-  function recordGuideSession() {
-    if(!state.ready||state.entitlement!==false||!state.product||!home())return;
+  function recordGuideSession(event) {
+    if(!isEligible() || state.refreshing)return;
+    // When the optional plan guide is due, it has priority. Do not stack it
+    // on top of an interstitial. If product info is absent, ads still work.
+    if(!state.product){showInterstitialAtBreak(event);return;}
     let next;
     try {
       next=countGuideSession(JSON.parse(localStorage.getItem(GUIDE_KEY)||'{}'));
       localStorage.setItem(GUIDE_KEY,JSON.stringify({count:next.count,last:next.last}));
     } catch { return; }
-    if(!next.eligible)return;
+    if(!next.eligible){showInterstitialAtBreak(event);return;}
     clearTimeout(guideTimer);
     guideTimer=setTimeout(()=>{
-      if(!home()||state.busy||state.entitlement!==false||!state.product||state.banner!=='shown')return;
+      if(!isEligible()||state.refreshing||!state.product||state.banner!=='shown')return;
       try {localStorage.setItem(GUIDE_KEY,JSON.stringify({count:0,last:Date.now()}));}catch{return;}
       modal.classList.add('native-guide');
       const form=openForm('学習記録を保存しました',`<div class="guide-icon" aria-hidden="true">✦</div>
-        <p class="guide-title">広告なしで、もっと学習に集中。</p><p class="guide-description">広告非表示プランならホーム画面の広告をなくせます。学習機能はこれまで通り無料です。</p>
+        <p class="guide-title">広告なしで、もっと学習に集中。</p><p class="guide-description">広告非表示プランならすべての広告をなくせます。学習機能はこれまで通り無料です。</p>
         <button type="button" class="primary guide-detail">プランを見る</button>
         <button type="button" class="guide-dismiss">今はしない</button>`);
       form.onsubmit=e=>e.preventDefault();
@@ -203,14 +269,15 @@ function createMonetization(config) {
         const result=await purchases.getPurchases({productType:'subs',onlyCurrentEntitlements:true});
         if(!Array.isArray(result.purchases)) throw Error('Invalid StoreKit response');
         state.entitlement=hasAdFreeEntitlement(result.purchases,id);
-      } catch { state.entitlement=null; }
+        if(state.entitlement!==false)invalidateInterstitial();
+      } catch { state.entitlement=null; invalidateInterstitial(); }
       draw(); await schedule();
       try {
         const result=await purchases.getProducts({productIdentifiers:[id],productType:'subs'});
         state.product=result.products.find(p=>p.identifier===id && typeof p.priceString==='string') || null;
       } catch { state.product=null; }
       draw();
-    })().finally(()=>{refreshPromise=null;state.refreshing=false;draw();});
+    })().finally(()=>{refreshPromise=null;state.refreshing=false;draw();schedule();});
     return refreshPromise;
   }
   async function operation(fn, message) {
@@ -234,7 +301,7 @@ function createMonetization(config) {
   }
   function privacyOptions() {
     return operation(async()=>{
-      await ads.showPrivacyOptionsForm(); state.consent=await ads.requestConsentInfo();
+      invalidateInterstitial(); await ads.showPrivacyOptionsForm(); state.consent=await ads.requestConsentInfo();
     },()=> 'プライバシー設定を更新しました。');
   }
   async function init() {
@@ -250,7 +317,7 @@ function createMonetization(config) {
     });
     observer.observe(document.querySelector('main'),{attributes:true,attributeFilter:['data-view']});
     observer.observe(document.querySelector('dialog'),{attributes:true,attributeFilter:['open'],childList:true});
-    document.querySelector('dialog').addEventListener('close',()=>{if(!modal.open)modal.classList.remove('native-paywall','native-guide');});
+    document.querySelector('dialog').addEventListener('close',()=>{if(!modal.open)modal.classList.remove('native-paywall','native-guide','native-settings');});
     window.addEventListener('tanto-study-saved',recordGuideSession);
     if(!cap.isPluginAvailable('NativePurchases') || !cap.isPluginAvailable('AdMob')) {state.refreshing=false;draw();return;}
     purchases=cap.Plugins.NativePurchases;ads=cap.Plugins.AdMob;
@@ -263,7 +330,9 @@ function createMonetization(config) {
         retryAfter=Date.now()+60_000;
         queue=queue.then(()=>hideBanner(true)).catch(()=>{});
       });
-      await purchases.addListener('transactionUpdated', ()=>{refresh().catch(()=>{});});
+      await ads.addListener('interstitialAdDismissed',finishInterstitial);
+      await ads.addListener('interstitialAdFailedToShow',finishInterstitial);
+      await purchases.addListener('transactionUpdated', ()=>{invalidateInterstitial();refresh().catch(()=>{});});
       window.addEventListener('tanto-native-layout', () => {
         queue=queue.then(async()=>{await hideBanner(true);await syncBanner();}).catch(()=>{});
       });
@@ -283,4 +352,4 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined' && typeof TA
   const monetization=createMonetization(TANTO_MONETIZATION_CONFIG);
   document.addEventListener('DOMContentLoaded',()=>monetization.init().catch(()=>{}),{once:true});
 }
-if(typeof module!=='undefined') module.exports={hasAdFreeEntitlement,countGuideSession};
+if(typeof module!=='undefined') module.exports={hasAdFreeEntitlement,countGuideSession,interstitialReservation};
