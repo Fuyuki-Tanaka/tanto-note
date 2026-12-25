@@ -44,8 +44,25 @@ assert 'imageView' not in launch.read_text() and 'image="Splash"' not in launch.
 privacy = dict(NSPrivacyTracking=False, NSPrivacyCollectedDataTypes=[], NSPrivacyAccessedAPITypes=[
     dict(NSPrivacyAccessedAPIType='NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons=['C617.1'])])
 (root/'PrivacyInfo.xcprivacy').write_bytes(plistlib.dumps(privacy))
+# Install dedicated Swift tab navigation into the generated Capacitor app.
+shutil.copyfile('TantoTabs.swift', root/'TantoTabs.swift')
+scene = root/'SceneDelegate.swift'
+scene_text = scene.read_text()
+assert 'window?.rootViewController = CAPBridgeViewController()' in scene_text
+scene.write_text(scene_text.replace('window?.rootViewController = CAPBridgeViewController()',
+                                    'window?.rootViewController = TantoTabsController()'))
 project = root.parent/'App.xcodeproj/project.pbxproj'
 text = project.read_text()
+# Register the source using the pinned AppDelegate references as a template.
+if 'TantoTabs.swift' not in text:
+    lines = []
+    for line in text.splitlines(True):
+        lines.append(line)
+        if '/* AppDelegate.swift' in line:
+            lines.append(line.replace('AppDelegate.swift','TantoTabs.swift')
+                .replace('504EC308','ABCD1308').replace('504EC307','ABCD1307'))
+    text = ''.join(lines)
+assert text.count('TantoTabs.swift in Sources') == 2
 # Duplicate the config.xml resource references in the pinned Capacitor template.
 if 'PrivacyInfo.xcprivacy' not in text:
     lines = []

@@ -10,7 +10,7 @@ function hasAdFreeEntitlement(purchases, productId) {
 function createMonetization(config) {
   const state = { entitlement: null, product: null, ready: false, busy: false, consent: null,
     banner: 'none', initialized: false, message: '' }
-  let purchases, ads, queue = Promise.resolve(), refreshPromise, retryAfter = 0, panel;
+  let purchases, ads, queue = Promise.resolve(), refreshPromise, retryAfter = 0, panel, launchButton;
   const id = config.productId;
   const schedule = () => { queue = queue.then(syncBanner).catch(()=>{}); return queue; };
   const home = () => document.querySelector('main')?.dataset.view === 'home'
@@ -32,6 +32,8 @@ function createMonetization(config) {
     if(!ads) return;
     if(!isEligible()) return hideBanner(state.entitlement !== false || state.busy);
     if(Date.now() < retryAfter) return;
+    let margin;
+    try { margin = await window.TantoNativeTabs.getBannerMargin(); } catch { return; }
     if(!state.initialized) {
       try {
         state.consent = await ads.requestConsentInfo();
@@ -53,40 +55,52 @@ function createMonetization(config) {
       setSpace(size.height + 12);
       if(state.banner === 'hidden') await ads.resumeBanner();
       else await ads.showBanner({adId: config.bannerId, position:'BOTTOM_CENTER',
-        adSize:'ADAPTIVE_BANNER', margin:0, npa:true, isTesting: config.mode === 'test'});
+        adSize:'ADAPTIVE_BANNER', margin, npa:true, isTesting: config.mode === 'test'});
       state.banner = 'shown';
       if(!isEligible()) await hideBanner(state.entitlement !== false || state.busy);
     } catch { retryAfter = Date.now() + 60_000; await hideBanner(true); }
   }
 
+  function openPaywall() {
+    modal.classList.add('native-paywall');
+    const form = openForm('広告非表示プラン','<section id="tanto-monetization"></section>');
+    form.onsubmit=e=>e.preventDefault();
+    draw();
+  }
   function draw() {
+    launchButton=document.querySelector('#tanto-open-paywall');
+    if(launchButton){
+      launchButton.textContent=state.entitlement===true?'広告非表示プラン（利用中）':'広告非表示プラン';
+      launchButton.onclick=openPaywall;
+    }
     panel = document.querySelector('#tanto-monetization');
     if(!panel) return;
     panel.replaceChildren();
-    const make = (tag, value) => {
-      const el = document.createElement(tag); el.textContent=value; panel.append(el); return el;
+    const make = (tag, value, className='') => {
+      const el = document.createElement(tag); el.textContent=value; el.className=className; panel.append(el); return el;
     };
-    const btn = (label, action, disabled = false) => {
-      const el=make('button', label); el.type='button'; el.disabled=disabled || state.busy;
+    const btn = (label, action, disabled = false, className='') => {
+      const el=make('button', label,className); el.type='button'; el.disabled=disabled || state.busy;
       el.onclick=action; return el;
     };
-    make('h2','広告非表示プラン');
-    make('p', state.entitlement === true ? '広告非表示プランをご利用中です。' :
-      state.entitlement === null ? '購入状況を確認しています。確認できない間は広告を表示しません。' :
-      'すべての学習機能は無料です。月額プランでアプリ内広告を非表示にできます。');
+    make('h2',state.entitlement===true?'広告非表示プランをご利用中です':'広告のない学習体験','plan-headline');
+    make('p',state.entitlement===null?'購入状況を確認しています。確認できない間は広告を表示しません。':'広告表示をなくして、学習に集中。','plan-intro');
+    make('p','広告を非表示にします。その他の学習機能はすべて無料でご利用いただけます。','plan-benefit');
     if(state.product) {
-      make('p',state.product.priceString + '／1か月・自動更新');
-      make('p','App Storeで購入。解約はApple Accountのサブスクリプション管理から可能です。');
-      if(state.entitlement === false) btn('広告を非表示にする', buy);
+      make('p','月額','price-label');
+      make('p',state.product.priceString,'plan-price');
+      make('p','1か月・自動更新','price-period');
+      if(state.entitlement === false) btn('月額'+state.product.priceString+'で登録', buy, false, 'primary plan-buy');
     } else make('p','現在、購入情報を取得できません。');
-    btn('購入を復元', restore,!state.ready);
-    btn('サブスクリプションを管理', manage,!state.ready);
-    if(state.consent?.privacyOptionsRequirementStatus === 'REQUIRED') btn('広告のプライバシー設定', privacyOptions);
-    const links=make('p','');
+    btn('購入を復元', restore,!state.ready,'plan-link');
+    btn('サブスクリプションを管理', manage,!state.ready,'plan-link');
+    if(state.consent?.privacyOptionsRequirementStatus === 'REQUIRED') btn('広告のプライバシー設定', privacyOptions,false,'plan-link');
+    const links=make('p','','plan-legal');
     const link=(label,href)=>{const a=document.createElement('a');a.textContent=label;a.href=href;links.append(a);};
     link('プライバシーポリシー','privacy.html');
     links.append(' ｜ ');
     link('利用規約','https://www.apple.com/legal/internet-services/itunes/dev/stdeula/');
+    make('p','解約はApp Storeのサブスクリプション管理から可能です。','plan-legal');
     if(state.message){const el=make('p',state.message);el.setAttribute('role','status');}
   }
   async function refresh() {
@@ -148,17 +162,23 @@ function createMonetization(config) {
       const observer=new MutationObserver(changes=>{
         if(changes.some(c=>c.type==='childList')) {
           const next=document.querySelector('#tanto-monetization');
-          if(next!==panel){panel=next;draw();}
+          const nextButton=document.querySelector('#tanto-open-paywall');
+          if(next!==panel || nextButton!==launchButton){draw();}
         }
         schedule();
       });
       observer.observe(document.querySelector('main'),{attributes:true,attributeFilter:['data-view']});
       observer.observe(document.querySelector('dialog'),{attributes:true,attributeFilter:['open'],childList:true});
+      document.querySelector('dialog').addEventListener('close',()=>{modal.classList.remove('native-paywall');});
+      window.addEventListener('tanto-native-layout', () => {
+        queue=queue.then(async()=>{await hideBanner(true);await syncBanner();}).catch(()=>{});
+      });
       document.addEventListener('visibilitychange',()=>{if(document.hidden)schedule();else refresh().catch(()=>{});});
       window.addEventListener('pageshow',()=>refresh().catch(()=>{}));
       // Refresh current entitlements during long foreground sessions (expiration/refund).
       setInterval(()=>{if(!document.hidden)refresh().catch(()=>{});},120_000);
       state.ready = (await purchases.isBillingSupported()).isBillingSupported === true;
+      draw();
       if(state.ready) await refresh();
     } catch {state.entitlement=null;state.ready=false;draw();}
   }

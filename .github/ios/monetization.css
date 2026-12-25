@@ -4,3 +4,14 @@ main { padding-bottom: calc(48px + env(safe-area-inset-bottom) + var(--tanto-nat
 #tanto-monetization p { font-size:14px; }
 #tanto-monetization button:disabled { opacity:.55; cursor:default; }
 #tanto-monetization a { color:#10675d; }
+dialog.native-paywall{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border-radius:0;box-shadow:none;background:var(--paper);padding:24px 22px;overflow:auto}
+.native-paywall form{max-width:480px;margin:auto}
+.native-paywall #tanto-monetization{gap:8px;text-align:center;padding-top:24px}
+.native-paywall .plan-headline{font-size:24px;justify-content:center;line-height:1.4;color:var(--brand)}
+.native-paywall .plan-benefit{background:white;border:1px solid var(--line);border-radius:16px;text-align:left;padding:16px;margin:12px 0!important}
+.native-paywall .price-label{margin:4px 0 0!important;color:var(--brand);font-weight:600}
+.native-paywall .plan-price{font-size:clamp(38px,9vw,52px)!important;line-height:1.05;font-weight:800;color:var(--brand);margin:0!important}
+.native-paywall .price-period{margin:0 0 14px!important}
+.native-paywall .plan-buy{padding:14px}
+.native-paywall .plan-link{background:none;border:0;color:var(--brand);text-decoration:underline}
+.native-paywall .plan-legal{font-size:12px!important;line-height:1.6;margin:0!important}
