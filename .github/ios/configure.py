@@ -9,6 +9,15 @@ settings['CFBundleLocalizations'] = ['ja']
 config = json.loads(Path('monetization-config.json').read_text())
 settings['GADApplicationIdentifier'] = config['appId']
 settings['GADDelayAppMeasurementInit'] = True
+# Disable publisher first-party ID before SDK initialization, including in demo builds.
+# Google iOS privacy strategies: https://developers.google.com/admob/ios/privacy/strategies
+admob_source = Path('node_modules/@capacitor-community/admob/ios/Sources/AdMobPlugin/AdMobPlugin.swift')
+admob_text = admob_source.read_text()
+admob_start = '        MobileAds.shared.start { _ in'
+admob_privacy = '        MobileAds.shared.requestConfiguration.setPublisherFirstPartyIDEnabled(false)\n'
+assert admob_text.count(admob_start) == 1, 'AdMob initialization anchor changed'
+if admob_privacy not in admob_text:
+    admob_source.write_text(admob_text.replace(admob_start, admob_privacy + admob_start))
 # Google Mobile Ads iOS quick start, checked 2026-12-26.
 # https://developers.google.com/admob/ios/quick-start
 skad_ids = [

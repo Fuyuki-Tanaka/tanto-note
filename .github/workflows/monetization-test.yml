@@ -36,3 +36,58 @@ jobs:
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           test -s build/Build/Products/Debug-iphonesimulator/App.app/public/index.html
+      - name: Capture current native app screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p screenshots
+          app="$PWD/build/Build/Products/Debug-iphonesimulator/App.app"
+          test -s "$app/Info.plist"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print:CFBundleIdentifier' "$app/Info.plist")
+          test "$bundle" = 'net.xdcyw.tanto'
+          xcrun simctl list devices available -j > devices.json
+          python3 - <<'PY' > devices.tsv
+          import json, re
+          devices = json.load(open('devices.json'))['devices']
+          def runtime_key(s):
+              return tuple(int(x) for x in re.findall(r'\d+', s))
+          rows = [d for k in sorted(devices, key=runtime_key, reverse=True)
+                  if 'iOS-' in k for d in devices[k] if d.get('isAvailable')]
+          models = {
+              'iphone-medium': r'^iPhone (?:17|16|15|14)(?: Pro)?$',
+              'ipad-13': r'^iPad (?:Pro|Air).*(?:13-inch|12\.9-inch)',
+              'iphone-large': r'^iPhone (?:17|16|15|14) (?:Pro Max|Plus)$',
+          }
+          for kind, pattern in models.items():
+              d = next((d for d in rows if re.search(pattern, d['name'], re.I)), None)
+              if not d:
+                  if kind == 'iphone-large':
+                      continue
+                  raise SystemExit('No suitable simulator for ' + kind)
+              print(kind, d['udid'], d['name'], sep='\t')
+          PY
+          while IFS=$'\t' read -r kind udid model; do
+            echo "Capturing $model ($kind)"
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
+            xcrun simctl install "$udid" "$app"
+            xcrun simctl launch "$udid" "$bundle"
+            sleep 8
+            xcrun simctl io "$udid" screenshot "$kind.png"
+            sips -s format jpeg -s formatOptions 100 "$kind.png" --out "screenshots/$kind.jpg"
+            width=$(sips -g pixelWidth "screenshots/$kind.jpg" | awk '/pixelWidth:/{print $2}')
+            height=$(sips -g pixelHeight "screenshots/$kind.jpg" | awk '/pixelHeight:/{print $2}')
+            case "$kind:$width:$height" in
+              iphone-medium:1179:2556|iphone-medium:1206:2622|ipad-13:2064:2752|ipad-13:2048:2732|iphone-large:1260:2736|iphone-large:1290:2796|iphone-large:1320:2868) ;;
+              *) echo "::error::Unexpected App Store screenshot dimensions: $kind $width x $height"; exit 1 ;;
+            esac
+            xcrun simctl shutdown "$udid"
+          done < devices.tsv
+          ls -l screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: App-Store-Screenshots-2.0
+          path: .github/ios/screenshots/*.jpg
+          if-no-files-found: error
+          retention-days: 14
