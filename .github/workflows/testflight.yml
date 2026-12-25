@@ -1,17 +1,29 @@
-name: Tanto Note TestFlight
+name: Tanto Note 2.0 App Store distribution
+# Pushes validate a production build only. Upload requires a deliberate dispatch after metadata/privacy checks.
 on:
+  push:
+    branches: ['prepare/monetization-v1.1']
+    paths:
+      - '.github/workflows/testflight.yml'
+      - '.github/ios/verify-production.mjs'
   workflow_dispatch:
+    inputs:
+      release_ready:
+        description: 'Confirm production privacy disclosures, price, AdMob and review metadata are ready for App Store upload'
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 concurrency:
   group: tanto-testflight
   cancel-in-progress: false
 jobs:
-  upload:
-    if: github.ref == 'refs/heads/main'
-    environment: testflight
+  production-build:
+    if: github.ref == 'refs/heads/prepare/monetization-v1.1' || github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 35
+    environment: testflight
     defaults:
       run:
         working-directory: .github/ios
@@ -22,19 +34,30 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Prepare app and dependencies
+      - name: Prepare production advertising profile
         run: |
           sudo xcode-select --switch /Applications/Xcode_26.3.app
           xcodebuild -version
+          cp monetization-config.production.json monetization-config.json
           npm ci --ignore-scripts --no-audit --no-fund
+          node --test monetization.test.cjs ../../subjects.test.cjs
           node prepare.mjs
+          node verify-production.mjs
           node --check www/app.js
           node --check www/schedule.js
+          node --check www/subjects.js
           ./node_modules/.bin/cap add ios
           python3 configure.py
           xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
-      - name: Archive and upload to App Store Connect
+      - name: Validate production build (no upload)
+        if: github.event_name != 'workflow_dispatch' || !inputs.release_ready
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          node verify-production.mjs build/Build/Products/Release-iphoneos/App.app/public
+      - name: Archive and upload for App Store (not internal-only)
+        if: github.event_name == 'workflow_dispatch' && inputs.release_ready
         env:
+          TANTO_BUILD_NUMBER: 3.${{ github.run_number }}.${{ github.run_attempt }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
