@@ -14,7 +14,10 @@ archive="$temp/Tanto.xcarchive"
 xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
   DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
-  "${auth[@]}"
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+# Distribution signing is performed by Xcode at App Store export, not at archive.
+# This avoids requiring a development provisioning profile or a registered device.
+test -s "$archive/Products/Applications/App.app/public/privacy.html"
 options="$temp/ExportOptions.plist"
 plutil -create xml1 "$options"
 plutil -insert method -string app-store-connect "$options"
