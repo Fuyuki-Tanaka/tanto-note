@@ -1,4 +1,5 @@
 name: Tanto Note 2.0 Internal TestFlight
+# Second authorized internal-only run: verify nested distribution signatures before upload.
 on:
   push:
     branches: ['prepare/monetization-v1.1']
