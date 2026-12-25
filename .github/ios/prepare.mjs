@@ -1,7 +1,7 @@
 import {mkdirSync, readFileSync, writeFileSync, copyFileSync} from 'node:fs'
 const read = name => readFileSync('../../' + name, 'utf8')
 mkdirSync('www', {recursive:true})
-for (const name of ['schedule.js', 'court.svg', 'favicon.png', 'tanto.png', 'style.css']) {
+for (const name of ['schedule.js', 'privacy.html', 'court.svg', 'favicon.png', 'tanto.png', 'style.css']) {
   copyFileSync('../../' + name, 'www/' + name)
 }
 const html = read('index.html').replace(/<!-- web:start -->[\s\S]*?<!-- web:end -->/g, '')

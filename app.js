@@ -121,7 +121,7 @@ function record(i,id,review=false){
  }
 }
 function settings(){
- const f=openForm('設定',`<p>お使いの版の総問題数を入力してください。</p><div class="totals">${bySubject((s,i)=>`<label>${s}<input name="total${i}" type="number" inputmode="numeric" min="${Math.max(1,...rows().filter(([k])=>+k[0]===i).map(([k])=>+k.slice(2)))}" max="99999" value="${db.totals[i]||''}"></label>`).join('')}</div><button class="primary">保存する</button><hr><h2>バックアップ</h2><p>記録はこのブラウザにのみ保存されます。定期的にファイルを保存してください。</p><div class="row"><button type="button" id="out">書き出す</button><button type="button" id="restore">読み込む</button></div><input hidden type="file" accept=".json">`)
+ const f=openForm('設定',`<p>お使いの版の総問題数を入力してください。</p><div class="totals">${bySubject((s,i)=>`<label>${s}<input name="total${i}" type="number" inputmode="numeric" min="${Math.max(1,...rows().filter(([k])=>+k[0]===i).map(([k])=>+k.slice(2)))}" max="99999" value="${db.totals[i]||''}"></label>`).join('')}</div><button class="primary">保存する</button><hr><h2>バックアップ</h2><p>記録はこのブラウザにのみ保存されます。定期的にファイルを保存してください。</p><div class="row"><button type="button" id="out">書き出す</button><button type="button" id="restore">読み込む</button></div><input hidden type="file" accept=".json"><hr><h2>アプリについて</h2><p><a href="privacy.html" style="color:#10675d">プライバシーポリシー</a></p>`)
  f.onsubmit=e=>{e.preventDefault();save({...db,totals:subjects.map((_,i)=>+f.elements['total'+i].value||null)},'設定を保存しました')}
  $('#out').onclick=()=>{
  const a=document.createElement('a')
