@@ -30,16 +30,34 @@ function interstitialReservation(history, now = Date.now()) {
   return [...recent,now];
 }
 
+// Request ATT once per app session (only for an eligible free home screen).
+// Treat denial, restriction, missing APIs, and errors as no permission.
+function createTrackingGate(ads) {
+  let requested = false;
+  return async function allowed(mayPrompt = false) {
+    try {
+      let result = await ads.trackingAuthorizationStatus();
+      if (result?.status === 'notDetermined' && mayPrompt && !requested) {
+        requested = true;
+        await ads.requestTrackingAuthorization();
+        result = await ads.trackingAuthorizationStatus();
+      }
+      return result?.status === 'authorized';
+    } catch { return false; }
+  };
+}
+
 function createMonetization(config) {
   const state = { entitlement: null, product: null, ready: false, busy: false, consent: null,
-    banner: 'none', initialized: false, message: '', refreshing: true, interstitialShowing:false }
-  let purchases, ads, queue = Promise.resolve(), refreshPromise, retryAfter = 0, panel, launchButton, guideTimer;
+    banner: 'none', initialized: false, trackingAllowed: null, message: '', refreshing: true, interstitialShowing:false }
+  let purchases, ads, trackingGate, queue = Promise.resolve(), refreshPromise, retryAfter = 0, panel, launchButton, guideTimer;
   let interstitialLoaded=0, interstitialPreparing=false, interstitialRetryAfter=0, interstitialGeneration=0;
   const id = config.productId;
   const schedule = () => { queue = queue.then(syncBanner).catch(()=>{}); return queue; };
   const home = () => document.querySelector('main')?.dataset.view === 'home'
     && !document.querySelector('dialog')?.open && !document.hidden;
-  const isEligible = () => state.ready && !state.busy && !state.interstitialShowing && state.entitlement === false && home();
+  const isAdContext = () => state.ready && !state.busy && !state.interstitialShowing && state.entitlement === false && home();
+  const isEligible = () => state.trackingAllowed === true && isAdContext();
   const setSpace = h => document.documentElement.style.setProperty('--tanto-native-ad-space',
     Math.max(0, Number.isFinite(h) ? h : 0) + 'px');
 
@@ -101,7 +119,15 @@ function createMonetization(config) {
   }
   async function syncBanner() {
     if(!ads) return;
-    if(!isEligible()) return hideBanner(state.entitlement !== false || state.busy);
+    if(!isAdContext()) return hideBanner(state.entitlement !== false || state.busy || document.hidden || state.trackingAllowed !== true);
+    // Recheck on every queued ad sync, including resume after Settings changes.
+    // No UMP, SDK initialization, preload or banner request without authorization.
+    const allowed = await trackingGate(true);
+    if(state.trackingAllowed !== allowed) { state.trackingAllowed=allowed; draw(); }
+    if(!allowed || !isAdContext()) {
+      invalidateInterstitial();
+      return hideBanner(true);
+    }
     if(Date.now() < retryAfter) return;
     let margin;
     try { margin = await window.TantoNativeTabs.getBannerMargin(); } catch { return; }
@@ -112,18 +138,18 @@ function createMonetization(config) {
           state.consent = await ads.showConsentForm();
         }
         draw();
-        if(!state.consent.canRequestAds || !isEligible()) return;
+        if(!state.consent.canRequestAds || !isEligible() || !await trackingGate()) return;
         await ads.initialize({initializeForTesting: config.mode === 'test', maxAdContentRating:'General'});
         state.initialized = true;
       } catch { retryAfter = Date.now() + 60_000; return; }
     }
-    if(!isEligible() || !state.consent?.canRequestAds) return;
+    if(!isEligible() || !state.consent?.canRequestAds || !await trackingGate()) return;
     loadInterstitial();
     // Reserve space before native overlay appears; actual size is handled by events.
     if(state.banner === 'shown') return;
     try {
       const size = await ads.getAdaptiveBannerSize();
-      if(!isEligible()) return;
+      if(!isEligible() || !await trackingGate()) return;
       setSpace(size.height + 12);
       if(state.banner === 'hidden') await ads.resumeBanner();
       else await ads.showBanner({adId: config.bannerId, position:'BOTTOM_CENTER',
@@ -216,9 +242,10 @@ function createMonetization(config) {
       state.busy?'購入状況を確認しています…':
       state.refreshing?'購入情報を読み込んでいます…':
       state.entitlement===null?'購入状況を確認できません。確認できるまで広告は表示されません。':
+      state.trackingAllowed!==true?'現在は広告を表示していません。広告非表示プランへの新規登録は不要です。':
       available?'任意のプランです。無料で使い続けることもできます。':'現在、購入情報を取得できません。');
     const purchase=$p('#plan-buy');
-    purchase.hidden=paid||!available;
+    purchase.hidden=paid||!available||state.trackingAllowed!==true;
     purchase.disabled=state.busy||state.refreshing||!state.ready||state.entitlement!==false;
     text('#plan-buy',available?'月額 '+state.product.priceString+' で登録する':'登録する');
     const retry=$p('#plan-retry');
@@ -226,7 +253,7 @@ function createMonetization(config) {
     retry.disabled=state.busy;
     for(const selector of ['#plan-restore','#plan-manage'])$p(selector).disabled=state.busy||!state.ready;
     const privacy=$p('#plan-privacy');
-    privacy.hidden=state.consent?.privacyOptionsRequirementStatus!=='REQUIRED';
+    privacy.hidden=state.trackingAllowed!==true || state.consent?.privacyOptionsRequirementStatus!=='REQUIRED';
     privacy.disabled=state.busy||!state.ready;
     $p('#plan-message').hidden=!state.message;
     text('#plan-message',state.message);
@@ -288,7 +315,7 @@ function createMonetization(config) {
     finally {state.busy=false;draw();await schedule();}
   }
   function buy() {
-    if(!state.product || state.entitlement !== false) return;
+    if(!state.product || state.entitlement !== false || state.trackingAllowed!==true) return;
     return operation(()=>purchases.purchaseProduct({productIdentifier:id,productType:'subs',quantity:1}),
       ()=>state.entitlement===true?'広告を非表示にしました。':'購入はまだ確認できません。承認待ちの場合は後で反映されます。');
   }
@@ -301,7 +328,10 @@ function createMonetization(config) {
   }
   function privacyOptions() {
     return operation(async()=>{
-      invalidateInterstitial(); await ads.showPrivacyOptionsForm(); state.consent=await ads.requestConsentInfo();
+      invalidateInterstitial();
+      if(!await trackingGate()) return;
+      await ads.showPrivacyOptionsForm();
+      if(await trackingGate()) state.consent=await ads.requestConsentInfo();
     },()=> 'プライバシー設定を更新しました。');
   }
   async function init() {
@@ -321,6 +351,7 @@ function createMonetization(config) {
     window.addEventListener('tanto-study-saved',recordGuideSession);
     if(!cap.isPluginAvailable('NativePurchases') || !cap.isPluginAvailable('AdMob')) {state.refreshing=false;draw();return;}
     purchases=cap.Plugins.NativePurchases;ads=cap.Plugins.AdMob;
+    trackingGate=createTrackingGate(ads);
     try {
       await ads.addListener('bannerAdSizeChanged', info => {
         if(isEligible() && Number(info.height)>0) setSpace(Number(info.height)+12);
@@ -336,7 +367,10 @@ function createMonetization(config) {
       window.addEventListener('tanto-native-layout', () => {
         queue=queue.then(async()=>{await hideBanner(true);await syncBanner();}).catch(()=>{});
       });
-      document.addEventListener('visibilitychange',()=>{if(document.hidden)schedule();else refresh().catch(()=>{});});
+      document.addEventListener('visibilitychange',()=>{
+        if(document.hidden){ state.trackingAllowed=null; invalidateInterstitial(); schedule(); }
+        else refresh().catch(()=>{});
+      });
       window.addEventListener('pageshow',()=>refresh().catch(()=>{}));
       // Refresh current entitlements during long foreground sessions (expiration/refund).
       setInterval(()=>{if(!document.hidden)refresh().catch(()=>{});},120_000);
@@ -352,4 +386,4 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined' && typeof TA
   const monetization=createMonetization(TANTO_MONETIZATION_CONFIG);
   document.addEventListener('DOMContentLoaded',()=>monetization.init().catch(()=>{}),{once:true});
 }
-if(typeof module!=='undefined') module.exports={hasAdFreeEntitlement,countGuideSession,interstitialReservation};
+if(typeof module!=='undefined') module.exports={hasAdFreeEntitlement,countGuideSession,interstitialReservation,createTrackingGate};
