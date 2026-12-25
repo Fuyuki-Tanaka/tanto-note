@@ -1,5 +1,6 @@
 from pathlib import Path
 import plistlib, shutil, json, re
+import xml.etree.ElementTree as ET
 root = Path('ios/App/App')
 info = root / 'Info.plist'
 settings = plistlib.loads(info.read_bytes())
@@ -15,10 +16,31 @@ settings['ITSAppUsesNonExemptEncryption'] = False
 info.write_bytes(plistlib.dumps(settings))
 assets = root / 'Assets.xcassets'
 shutil.copyfile('icon-1024.png', assets/'AppIcon.appiconset/AppIcon-512@2x.png')
-for path in (assets/'Splash.imageset').glob('*.png'):
-    shutil.copyfile('icon-1024.png', path)
+# iOS requires a launch storyboard. Use the app's paper color instead of a
+# branded splash image so the WebView transition feels like opening the app.
 launch = root / 'Base.lproj/LaunchScreen.storyboard'
-launch.write_text(launch.read_text().replace('scaleAspectFill','scaleAspectFit'))
+tree = ET.parse(launch)
+document = tree.getroot()
+controller = document.find('.//viewController')
+old_view = controller.find("./imageView[@key='view']")
+if old_view is None:
+    raise RuntimeError('Unexpected Capacitor launch storyboard template')
+view = ET.Element('view', {'key': 'view', 'id': old_view.attrib['id'], 'contentMode': 'scaleToFill'})
+for tag in ('rect', 'autoresizingMask'):
+    child = old_view.find(tag)
+    if child is not None:
+        view.append(child)
+ET.SubElement(view, 'color', {
+    'key': 'backgroundColor', 'red': str(244/255), 'green': str(247/255), 'blue': str(246/255),
+    'alpha': '1', 'colorSpace': 'custom', 'customColorSpace': 'sRGB',
+})
+controller.remove(old_view)
+controller.append(view)
+resources = document.find('resources')
+if resources is not None:
+    document.remove(resources)
+tree.write(launch, encoding='UTF-8', xml_declaration=True)
+assert 'imageView' not in launch.read_text() and 'image="Splash"' not in launch.read_text()
 privacy = dict(NSPrivacyTracking=False, NSPrivacyCollectedDataTypes=[], NSPrivacyAccessedAPITypes=[
     dict(NSPrivacyAccessedAPIType='NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons=['C617.1'])])
 (root/'PrivacyInfo.xcprivacy').write_bytes(plistlib.dumps(privacy))
