@@ -30,7 +30,10 @@ final class TantoTabsController: UIViewController, UITabBarControllerDelegate {
     private var navigationLocked = false
     private var reportedMargin: Int?
     private var oldTabBottom: NSLayoutConstraint?
-    private var oldHiddenBottom: NSLayoutConstraint?
+    private var oldTabTop: NSLayoutConstraint?
+    private var oldSafeTop: NSLayoutConstraint?
+    private var oldSafeBottom: NSLayoutConstraint?
+    private var legacyMode = -1
     private let paper = UIColor(red: 244/255, green: 247/255, blue: 246/255, alpha: 1)
 
     var selectedIndex: Int { tabs.selectedIndex }
@@ -80,7 +83,7 @@ final class TantoTabsController: UIViewController, UITabBarControllerDelegate {
         content.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(content)
         let safe = view.safeAreaLayoutGuide
-        if #available(iOS 18.0, *) {
+        if #available(iOS 26.0, *) {
             // UIKit's guide accounts for the iPhone tab bar and the iPad
             // tabs/sidebar. Intersect with window safe area for status bar/notch.
             let guide = tabs.contentLayoutGuide
@@ -99,13 +102,14 @@ final class TantoTabsController: UIViewController, UITabBarControllerDelegate {
             ])
         } else {
             oldTabBottom = content.bottomAnchor.constraint(equalTo: tabs.tabBar.topAnchor)
-            oldHiddenBottom = content.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
+            oldTabTop = content.topAnchor.constraint(equalTo: tabs.tabBar.bottomAnchor)
+            oldSafeTop = content.topAnchor.constraint(equalTo: safe.topAnchor)
+            oldSafeBottom = content.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
             NSLayoutConstraint.activate([
                 content.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
-                content.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
-                content.topAnchor.constraint(equalTo: safe.topAnchor)
+                content.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
             ])
-            oldTabBottom?.isActive = true
+            updateLegacyLayout()
         }
         sharedBridge.didMove(toParent: self)
     }
@@ -142,11 +146,8 @@ final class TantoTabsController: UIViewController, UITabBarControllerDelegate {
                 tabs.setTabBarHidden(locked, animated: false)
             } else {
                 tabs.tabBar.isHidden = locked
-                oldTabBottom?.isActive = false
-                oldHiddenBottom?.isActive = false
-                if locked { oldHiddenBottom?.isActive = true }
-                else { oldTabBottom?.isActive = true }
             }
+            updateLegacyLayout()
             view.setNeedsLayout()
             view.layoutIfNeeded()
         }
@@ -162,8 +163,30 @@ final class TantoTabsController: UIViewController, UITabBarControllerDelegate {
         return offset + 8
     }
 
+    // Older UIKit lacks contentLayoutGuide. Its tab bar is at the bottom
+    // on iPhone and can be at the top on iPad. Use the actual geometry,
+    // rebuilding constraints only when the placement or visibility changes.
+    private func updateLegacyLayout() {
+        guard oldSafeTop != nil else { return }
+        let rect = tabs.tabBar.convert(tabs.tabBar.bounds, to: view)
+        let valid = rect.height > 0 && view.bounds.height > 0
+        let mode = navigationLocked || tabs.tabBar.isHidden ? 0 : (valid && rect.midY < view.bounds.midY ? 1 : 2)
+        guard mode != legacyMode else { return }
+        legacyMode = mode
+        let all = [oldTabBottom, oldTabTop, oldSafeTop, oldSafeBottom].compactMap { $0 }
+        NSLayoutConstraint.deactivate(all)
+        if mode == 0 {
+            NSLayoutConstraint.activate([oldSafeTop, oldSafeBottom].compactMap { $0 })
+        } else if mode == 1 {
+            NSLayoutConstraint.activate([oldTabTop, oldSafeBottom].compactMap { $0 })
+        } else {
+            NSLayoutConstraint.activate([oldSafeTop, oldTabBottom].compactMap { $0 })
+        }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateLegacyLayout()
         reportLayout()
     }
     private func reportLayout() {
