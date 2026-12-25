@@ -2,6 +2,7 @@
 window.TantoNativeTabs = (() => {
   let plugin, active=false, selected, locked, margin;
   let pending=Promise.resolve();
+  const scrollByTab=new Map();
   function sync(page, modalOpen) {
     if(!active) return;
     const index=page===4?0:page;
@@ -22,7 +23,13 @@ window.TantoNativeTabs = (() => {
       await plugin.addListener('tabSelected',e=>{
         if(!active || document.querySelector('dialog').open || !Number.isInteger(e.index) || e.index<0 || e.index>3)return;
         selected=e.index;
+        // Reselecting an already visible tab returns to its top without
+        // rebuilding the screen. Preserve scroll positions across other tabs.
+        if(e.index===page){window.scrollTo(0,0);return;}
+        if(page>=0 && page<4) scrollByTab.set(page,window.scrollY||0);
         go(e.index);
+        const offset=scrollByTab.get(e.index)||0;
+        window.scrollTo(0,offset);
       });
       await plugin.addListener('layoutChanged',e=>{
         if(Number.isFinite(e.margin) && e.margin!==margin){

@@ -1,17 +1,91 @@
+/* Native-only subscription surface. Match the app's quiet green / paper palette. */
 main { padding-bottom: calc(48px + env(safe-area-inset-bottom) + var(--tanto-native-ad-space, 0px)); }
 #toast:not(:empty) { bottom: calc(18px + env(safe-area-inset-bottom) + var(--tanto-native-ad-space, 0px)); }
-#tanto-monetization { display:grid; gap:10px; }
-#tanto-monetization p { font-size:14px; }
-#tanto-monetization button:disabled { opacity:.55; cursor:default; }
-#tanto-monetization a { color:#10675d; }
-dialog.native-paywall{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border-radius:0;box-shadow:none;background:var(--paper);padding:24px 22px;overflow:auto}
-.native-paywall form{max-width:480px;margin:auto}
-.native-paywall #tanto-monetization{gap:8px;text-align:center;padding-top:24px}
-.native-paywall .plan-headline{font-size:24px;justify-content:center;line-height:1.4;color:var(--brand)}
-.native-paywall .plan-benefit{background:white;border:1px solid var(--line);border-radius:16px;text-align:left;padding:16px;margin:12px 0!important}
-.native-paywall .price-label{margin:4px 0 0!important;color:var(--brand);font-weight:600}
-.native-paywall .plan-price{font-size:clamp(38px,9vw,52px)!important;line-height:1.05;font-weight:800;color:var(--brand);margin:0!important}
-.native-paywall .price-period{margin:0 0 14px!important}
-.native-paywall .plan-buy{padding:14px}
-.native-paywall .plan-link{background:none;border:0;color:var(--brand);text-decoration:underline}
-.native-paywall .plan-legal{font-size:12px!important;line-height:1.6;margin:0!important}
+#tanto-open-paywall{display:flex;align-items:center;text-align:left;width:100%;min-height:76px;
+ margin:8px 0 24px;padding:14px;gap:12px;background:#e9f4ef;border:1px solid #d1e8dd;border-radius:16px;color:#134f45}
+.plan-entry-icon{width:42px;height:42px;border-radius:13px;background:#17695b;color:#fff;
+ display:grid;place-items:center;font-size:23px;flex:0 0 42px}
+.plan-entry-copy{flex:1;min-width:0;display:grid;gap:3px}
+.plan-entry-copy b{font-size:15px;color:#134f45;line-height:1.35}
+.plan-entry-detail{font-size:11px;font-weight:500;line-height:1.35;color:#516e64}
+.plan-entry-meta{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.plan-entry-status{font-size:11px;font-weight:650;color:#17695b;white-space:nowrap}
+.plan-entry-chevron{font-size:23px;font-weight:400;line-height:1;color:#60867b}
+#tanto-open-paywall:active{background:#dceee5;filter:none;transform:none}
+
+/* A real dedicated page, not a long unstyled settings dialog. */
+dialog.native-paywall{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ margin:0;border:0;border-radius:0;box-shadow:none;background:var(--paper);padding:0;overflow-y:auto;
+ overscroll-behavior:contain;color:var(--text)}
+dialog.native-paywall::backdrop{background:var(--paper);backdrop-filter:none}
+.native-paywall form{max-width:520px;margin:0 auto;min-height:100%;padding:0 18px 24px;display:flex;flex-direction:column}
+.native-paywall .plan-nav.row:first-child{position:sticky;top:0;z-index:2;min-height:59px;
+ margin:0 -18px 18px;padding:8px 18px;gap:8px;background:var(--paper);border-bottom:1px solid var(--line)}
+.native-paywall .plan-nav h2{font-size:16px;flex:1;justify-content:center;line-height:1.4;color:var(--brand);white-space:nowrap}
+.native-paywall .plan-nav .plan-back{border:0;background:transparent;color:var(--brand);padding:6px 0;
+ font-size:14px;min-height:44px;white-space:nowrap;flex:0 0 auto}
+.native-paywall .plan-nav [aria-label="閉じる"]{background:#e3ece7;color:#345e52;width:38px;height:38px;min-height:38px;flex-basis:38px}
+#tanto-monetization{display:grid;gap:15px}
+#tanto-monetization [hidden]{display:none!important}
+.native-paywall #tanto-monetization p{margin:0;line-height:1.55}
+.plan-hero{position:relative;overflow:hidden;background:linear-gradient(150deg,#124c43 0%,#146b58 74%,#237a66 100%);
+ color:white;border-radius:23px;padding:23px 20px 18px;box-shadow:0 9px 24px #124f4326}
+.plan-eyebrow{font-size:12px;font-weight:650;letter-spacing:.04em;color:#bfeadb;display:flex;align-items:center;gap:5px}
+.plan-eyebrow span{font-size:14px}
+.plan-hero h1{margin:10px 0 3px;font-size:clamp(22px,5.8vw,30px);font-weight:750;line-height:1.32;letter-spacing:0}
+.native-paywall .plan-hero p{color:#e1f5ee;font-size:13px;margin:0}
+.plan-illustration{position:relative;height:88px;margin-top:16px;overflow:hidden}
+.plan-preview{position:absolute;right:16px;top:0;width:76%;max-width:300px;min-width:182px;padding:11px 13px 12px;
+ background:#f8fffb;color:#164c42;border:1px solid #fff9;border-radius:11px;box-shadow:0 6px 20px #0a392a44}
+.plan-preview-title{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:10px}
+.plan-preview-dot{color:white;background:#249b74;font-weight:bold;display:grid;place-items:center;width:16px;height:16px;border-radius:50%}
+.plan-preview-line{height:4px;background:#c9ded5;width:46%;margin-top:7px;border-radius:3px}
+.plan-preview-line.short{width:35%}
+.plan-preview-track{height:4px;background:#e5eeea;border-radius:5px;margin-top:4px;overflow:hidden}
+.plan-preview-track i{display:block;height:100%;width:73%;background:#43ae8b;border-radius:5px}
+.plan-preview-track.second i{width:53%}
+.plan-preview-label{position:absolute;right:9px;bottom:5px;background:#e7f4ec;color:#16664d;font-size:8px;padding:2px 7px;border-radius:12px;font-weight:700}
+.plan-preview-sparkle{position:absolute;left:12px;top:18px;font-size:38px;color:#b4e4cf;line-height:1}
+.plan-benefits{background:white;border:1px solid var(--line);border-radius:18px;padding:5px 16px}
+.plan-feature{display:flex;align-items:flex-start;gap:11px;padding:13px 0}
+.plan-feature+.plan-feature{border-top:1px solid var(--line)}
+.plan-feature-icon{height:25px;width:25px;flex:0 0 25px;border-radius:50%;background:#e5f3ec;color:#17695b;display:grid;place-items:center;font-size:14px;font-weight:750}
+.plan-feature h2{font-size:15px;line-height:1.4;display:block;letter-spacing:0;color:var(--text)}
+.native-paywall .plan-feature p{font-size:12px;line-height:1.5;margin:3px 0 0;color:var(--muted)}
+.plan-purchase{display:grid;gap:12px;padding:17px;background:white;border:1px solid #cce4d6;border-radius:20px;box-shadow:0 5px 15px #164c4209}
+.plan-price-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.price-label{font-size:14px;font-weight:700;color:var(--brand)}
+.native-paywall .price-period{font-size:11px;color:var(--muted);margin-top:2px}
+.plan-amount{text-align:right;white-space:nowrap;display:flex;align-items:baseline;gap:3px}
+.plan-price{font-size:32px;font-weight:780;line-height:1;color:var(--brand);letter-spacing:-.04em}
+.plan-amount span{font-size:12px;color:var(--muted);font-weight:500}
+.native-paywall .plan-state{font-size:12px;color:var(--muted)}
+.native-paywall .plan-buy{background:#106557;border:0;color:white;min-height:52px;border-radius:14px;font-size:15px;font-weight:700;padding:12px}
+.native-paywall .plan-retry{min-height:44px;border:1px solid #cce4d6;border-radius:12px;background:#f0f8f3;color:#17695b}
+.native-paywall .plan-renewal{font-size:11px;color:#5c7169;line-height:1.55}
+.plan-actions{display:flex;flex-wrap:wrap;gap:0;background:white;border:1px solid var(--line);border-radius:15px;padding:0 11px}
+.native-paywall .plan-link{min-height:44px;flex:1 1 auto;padding:6px 10px;font-size:12px;color:#17695b;background:transparent;border:none;box-shadow:none}
+.native-paywall .plan-message{background:#e5f3ec;color:#17695b;padding:12px 14px;border-radius:12px;font-size:13px}
+.native-paywall .plan-legal{text-align:center;font-size:11px;color:#6b8177}
+.native-paywall .plan-legal a{color:#316d5c;text-decoration:underline;text-underline-offset:2px}
+.native-paywall button:disabled{opacity:.55;cursor:default}
+.native-paywall button:hover{filter:none}
+.native-paywall button:active{transform:none}
+@media(max-width:350px){.native-paywall form{padding:0 12px 18px}.native-paywall .plan-nav.row:first-child{margin-inline:-12px;padding-inline:12px}.plan-purchase{padding:13px}.plan-price{font-size:28px}.plan-entry-status{display:none}}
+@media(max-height:620px){.plan-illustration{height:54px;margin-top:9px}.plan-hero{padding:16px}.plan-preview-sparkle{font-size:28px;top:6px}}
+@media(prefers-reduced-motion:reduce){.native-paywall button,#tanto-open-paywall{transition:none}}
+
+/* A restrained invitation after a recording session, with a clear free path. */
+dialog.native-guide{border-radius:23px;padding:20px;max-width:360px}
+.native-guide .guide-icon{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:#e0f1e6;color:#17695b;font-size:26px;margin:0 auto 12px}
+.native-guide .guide-title{font-size:19px;font-weight:750;color:var(--brand);text-align:center;margin:8px 0}
+.native-guide .guide-description{font-size:13px;color:var(--muted);text-align:center;margin:8px 0 18px}
+.native-guide .guide-detail,.native-guide .guide-dismiss{width:100%;min-height:46px}
+.native-guide .guide-detail{background:var(--brand);color:white;border:none;border-radius:13px}
+.native-guide .guide-dismiss{border:0;background:transparent;color:var(--muted);font-weight:500}
+
+/* Align settings actions with their input fields rather than label margins. */
+.subject-add label,.subject-item label{margin:0;display:grid;gap:6px}
+.subject-add input,.subject-item input{margin:0}
+.subject-add,.subject-item{align-items:end}
+.subject-add button,.subject-item button{min-width:58px}

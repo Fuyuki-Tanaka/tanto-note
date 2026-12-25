@@ -1,5 +1,5 @@
 name: Tanto Note 2.0 Internal TestFlight
-# Second authorized internal-only run: verify nested distribution signatures before upload.
+# Internal-only beta refresh: redesigned paywall, stable native content, and restrained in-context guide.
 on:
   push:
     branches: ['prepare/monetization-v1.1']

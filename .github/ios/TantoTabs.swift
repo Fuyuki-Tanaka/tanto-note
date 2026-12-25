@@ -16,7 +16,11 @@ final class TantoBridgeViewController: CAPBridgeViewController {
     }
 }
 
-final class TantoTabsController: UITabBarController, UITabBarControllerDelegate {
+// The native tab controller draws just the system navigation. A separate,
+// persistent Capacitor child owns all study content, including the fixed header.
+// It is never removed or reparented when the native selection changes.
+final class TantoTabsController: UIViewController, UITabBarControllerDelegate {
+    private let tabs = UITabBarController()
     private lazy var sharedBridge: TantoBridgeViewController = {
         let controller = TantoBridgeViewController()
         controller.tabsController = self
@@ -25,15 +29,20 @@ final class TantoTabsController: UITabBarController, UITabBarControllerDelegate 
     private var hosts: [UIViewController] = []
     private var navigationLocked = false
     private var reportedMargin: Int?
+    private var oldTabBottom: NSLayoutConstraint?
+    private var oldHiddenBottom: NSLayoutConstraint?
     private let paper = UIColor(red: 244/255, green: 247/255, blue: 246/255, alpha: 1)
+
+    var selectedIndex: Int { tabs.selectedIndex }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Let UIKit select the appropriate native Liquid Glass appearance
-        // on iOS 26 and the standard appearance on older supported systems.
         view.backgroundColor = paper
         view.tintColor = UIColor(red: 16/255, green: 101/255, blue: 87/255, alpha: 1)
-        tabBar.tintColor = view.tintColor
+        tabs.view.backgroundColor = paper
+        tabs.view.tintColor = view.tintColor
+        tabs.tabBar.tintColor = view.tintColor
+
         let items: [(String, String, String)] = [
             ("ホーム", "house", "house.fill"),
             ("復習", "arrow.counterclockwise", "arrow.counterclockwise.circle.fill"),
@@ -43,40 +52,62 @@ final class TantoTabsController: UITabBarController, UITabBarControllerDelegate 
         hosts = items.enumerated().map { index, item in
             let host = UIViewController()
             host.view.backgroundColor = paper
+            host.view.accessibilityElementsHidden = true
             host.tabBarItem = UITabBarItem(title: item.0,
                 image: UIImage(systemName: item.1),
                 selectedImage: UIImage(systemName: item.2))
             host.tabBarItem.tag = index
             return host
         }
-        delegate = self
-        setViewControllers(hosts, animated: false)
-        selectedIndex = 0
-        attach(to: hosts[0])
-    }
+        tabs.delegate = self
+        tabs.setViewControllers(hosts, animated: false)
+        tabs.selectedIndex = 0
 
-    private func attach(to host: UIViewController) {
-        guard sharedBridge.parent !== host else { return }
-        if sharedBridge.parent != nil {
-            sharedBridge.willMove(toParent: nil)
-            sharedBridge.view.removeFromSuperview()
-            sharedBridge.removeFromParent()
-        }
-        host.addChild(sharedBridge)
+        addChild(tabs)
+        let navigation = tabs.view!
+        navigation.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(navigation)
+        NSLayoutConstraint.activate([
+            navigation.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            navigation.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            navigation.topAnchor.constraint(equalTo: view.topAnchor),
+            navigation.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        tabs.didMove(toParent: self)
+
+        addChild(sharedBridge)
         let content = sharedBridge.view!
         content.translatesAutoresizingMaskIntoConstraints = false
-        host.view.addSubview(content)
-        // Constrain the shared WKWebView to the platform-managed content
-        // safe area, not the tab bar. Works in iPad and landscape as well.
-        let guide = host.view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
-            content.topAnchor.constraint(equalTo: guide.topAnchor),
-            content.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
-        ])
-        sharedBridge.didMove(toParent: host)
-        host.view.layoutIfNeeded()
+        view.addSubview(content)
+        let safe = view.safeAreaLayoutGuide
+        if #available(iOS 18.0, *) {
+            // UIKit's guide accounts for the iPhone tab bar and the iPad
+            // tabs/sidebar. Intersect with window safe area for status bar/notch.
+            let guide = tabs.contentLayoutGuide
+            let edges = [
+                content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+                content.topAnchor.constraint(equalTo: guide.topAnchor),
+                content.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
+            ]
+            edges.forEach { $0.priority = .defaultHigh }
+            NSLayoutConstraint.activate(edges + [
+                content.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor),
+                content.trailingAnchor.constraint(lessThanOrEqualTo: safe.trailingAnchor),
+                content.topAnchor.constraint(greaterThanOrEqualTo: safe.topAnchor),
+                content.bottomAnchor.constraint(lessThanOrEqualTo: safe.bottomAnchor)
+            ])
+        } else {
+            oldTabBottom = content.bottomAnchor.constraint(equalTo: tabs.tabBar.topAnchor)
+            oldHiddenBottom = content.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
+            NSLayoutConstraint.activate([
+                content.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+                content.topAnchor.constraint(equalTo: safe.topAnchor)
+            ])
+            oldTabBottom?.isActive = true
+        }
+        sharedBridge.didMove(toParent: self)
     }
 
     func tabBarController(_ tabBarController: UITabBarController,
@@ -87,36 +118,41 @@ final class TantoTabsController: UITabBarController, UITabBarControllerDelegate 
     func tabBarController(_ tabBarController: UITabBarController,
                           didSelect viewController: UIViewController) {
         guard let index = hosts.firstIndex(where: { $0 === viewController }) else { return }
-        attach(to: viewController)
+        // Only tell the persistent WebView which page to render. UIKit's
+        // selected-tab highlight can animate, but the content never slides.
         sharedBridge.tabsPlugin?.selected(index)
         reportLayout()
     }
 
     func selectFromWeb(_ index: Int) {
-        guard hosts.indices.contains(index) else { return }
-        if selectedIndex != index {
-            selectedIndex = index
+        guard hosts.indices.contains(index), tabs.selectedIndex != index else { return }
+        UIView.performWithoutAnimation {
+            tabs.selectedIndex = index
+            tabs.view.layoutIfNeeded()
         }
-        attach(to: hosts[index])
         reportLayout()
     }
 
     func setNavigationLocked(_ locked: Bool) {
         guard locked != navigationLocked else { return }
         navigationLocked = locked
-        if #available(iOS 18.0, *) {
-            setTabBarHidden(locked, animated: false)
-        } else {
-            tabBar.isHidden = locked
+        UIView.performWithoutAnimation {
+            tabs.tabBar.isUserInteractionEnabled = !locked
+            if #available(iOS 18.0, *) {
+                tabs.setTabBarHidden(locked, animated: false)
+            } else {
+                tabs.tabBar.isHidden = locked
+                oldTabBottom?.isActive = false
+                oldHiddenBottom?.isActive = false
+                if locked { oldHiddenBottom?.isActive = true }
+                else { oldTabBottom?.isActive = true }
+            }
+            view.setNeedsLayout()
+            view.layoutIfNeeded()
         }
-        view.setNeedsLayout()
-        view.layoutIfNeeded()
         reportLayout()
     }
 
-    // The AdMob plugin places its native banner relative to the root's
-    // safe area. Calculate the safe gap from that anchor to the bottom
-    // of the content view, so a banner cannot cover the system tab bar.
     func bannerMargin() -> Int? {
         guard sharedBridge.isViewLoaded, sharedBridge.view.window != nil,
               view.bounds.height > 0, sharedBridge.view.bounds.height > 0 else { return nil }
