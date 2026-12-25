@@ -348,3 +348,17 @@ dialog .row:first-child{padding-bottom:10px;border-bottom:1px solid var(--line)}
 }
 @media(hover:hover){.month button:not([aria-pressed=true]):hover,.matrix button:hover{background:#dfefe9}}
 @media(prefers-reduced-motion:reduce){button,article{transition:none}}
+
+/* Version 2 subject management */
+.subject-add{display:flex;align-items:end;gap:10px}
+.subject-add label{flex:1;min-width:0}
+.subject-add input{width:100%;min-width:0}
+.subject-list{display:grid;gap:10px}
+.subject-item{display:flex;gap:10px;align-items:end}
+.subject-item label{flex:1;min-width:0;overflow-wrap:anywhere}
+.subject-item input{width:100%;min-width:0}
+.subject-item button{flex-shrink:0;color:#9b4435}
+.archived-subjects{padding:12px;border:1px solid #dce4e1;border-radius:9px}
+.archived-subjects summary{cursor:pointer;font-weight:600}
+.archived-subjects .row{padding-top:8px;overflow-wrap:anywhere}
+.cards h2,.boardHead h1{overflow-wrap:anywhere}

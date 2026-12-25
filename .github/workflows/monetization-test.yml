@@ -2,6 +2,9 @@ name: Tanto monetization simulator (test only)
 on:
   push:
     branches: ['prepare/monetization-v1.1']
+concurrency:
+  group: tanto-monetization-test-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -21,10 +24,11 @@ jobs:
       - run: |
           sudo xcode-select --switch /Applications/Xcode_26.3.app
           npm ci --ignore-scripts --no-audit --no-fund
-          node --test monetization.test.cjs
+          node --test monetization.test.cjs ../../subjects.test.cjs
           node prepare.mjs
           node --check www/app.js
           node --check www/schedule.js
+          node --check www/subjects.js
           ./node_modules/.bin/cap add ios
           python3 configure.py
           xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App

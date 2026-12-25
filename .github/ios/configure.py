@@ -35,4 +35,4 @@ if 'PrivacyInfo.xcprivacy' not in text:
                 )
     text = ''.join(lines)
 assert text.count('PrivacyInfo.xcprivacy in Resources') == 2
-project.write_text(re.sub(r'MARKETING_VERSION = [^;]+;', 'MARKETING_VERSION = 1.1;', text.replace('developmentRegion = en;', 'developmentRegion = ja;')))
+project.write_text(re.sub(r'MARKETING_VERSION = [^;]+;', 'MARKETING_VERSION = 2.0;', text.replace('developmentRegion = en;', 'developmentRegion = ja;')))
