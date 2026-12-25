@@ -1,0 +1,47 @@
+name: Tanto Note 2.0 Internal TestFlight
+on:
+  push:
+    branches: ['prepare/monetization-v1.1']
+    paths: ['.github/workflows/testflight-internal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tanto-testflight
+  cancel-in-progress: false
+jobs:
+  upload-internal:
+    if: github.ref == 'refs/heads/prepare/monetization-v1.1'
+    environment: testflight
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: .github/ios
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Prepare internal beta
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_26.3.app
+          xcodebuild -version
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test monetization.test.cjs ../../subjects.test.cjs
+          node prepare.mjs
+          node --check www/app.js
+          node --check www/schedule.js
+          node --check www/subjects.js
+          ./node_modules/.bin/cap add ios
+          python3 configure.py
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
+      - name: Archive and upload strictly for internal TestFlight
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: bash ../testflight/upload-internal.sh
