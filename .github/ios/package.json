@@ -1,0 +1,1 @@
+{"name":"tanto-note","private":true,"version":"1.0.0","dependencies":{"@capacitor/cli":"8.7.2","@capacitor/core":"8.7.2","@capacitor/filesystem":"8.1.7","@capacitor/ios":"8.7.2","@capacitor/share":"8.0.4"}}

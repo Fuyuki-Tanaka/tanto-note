@@ -1,0 +1,48 @@
+name: Tanto Note iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/ios/**', '.github/workflows/ios.yml', '*.html', '*.css', '*.js', '*.png', '*.svg']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .github/ios
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: |
+          node prepare.mjs
+          node --check www/app.js
+          node --check www/schedule.js
+          ./node_modules/.bin/cap add ios
+          python3 configure.py
+      - name: Build for iPhone Simulator
+        run: |
+          set -eo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          test -s "$app/public/index.html"
+          test -s "$app/PrivacyInfo.xcprivacy"
+          ditto -c -k --keepParent "$app" Tanto-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tanto-Simulator
+          path: .github/ios/Tanto-Simulator.zip
+          if-no-files-found: error
+          retention-days: 7

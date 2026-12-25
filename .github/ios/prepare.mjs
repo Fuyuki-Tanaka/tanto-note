@@ -1,0 +1,20 @@
+import {mkdirSync, readFileSync, writeFileSync, copyFileSync} from 'node:fs'
+const read = name => readFileSync('../../' + name, 'utf8')
+mkdirSync('www', {recursive:true})
+for (const name of ['schedule.js', 'court.svg', 'favicon.png', 'tanto.png', 'style.css']) {
+  copyFileSync('../../' + name, 'www/' + name)
+}
+const html = read('index.html').replace(/<!-- web:start -->[\s\S]*?<!-- web:end -->/g, '')
+  .replace('initial-scale=1"', 'initial-scale=1,viewport-fit=cover"')
+  .replace(/<title>.*?<\/title>/, '<title>短答ノート</title>')
+if (html.includes('serviceWorker')) throw Error('Web-only script included')
+writeFileSync('www/index.html', html)
+const js = read('app.js')
+const start = js.indexOf(" $('#out').onclick=")
+const end = js.indexOf(" const file=$('[type=file]')", start)
+if (start < 0 || end < 0) throw Error('Backup handler changed')
+const native = readFileSync('native.js', 'utf8')
+writeFileSync('www/app.js', native + '\n' + js.slice(0,start)
+  .replace('このブラウザにのみ保存されます。定期的にファイルを保存してください。','このアプリ内に保存されます。Web版の記録は「読み込む」で移せます。機種変更の前に「書き出す」でファイルに保存してください。')
+  .replace('ブラウザの空き容量','端末の空き容量')
+  + " $('#out').onclick=()=>shareBackup(JSON.stringify(db))\n" + js.slice(end))
